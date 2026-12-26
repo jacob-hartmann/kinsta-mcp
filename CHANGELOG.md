@@ -7,6 +7,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-26
+
+Dependency release. Tools, resources and prompts are unchanged.
+
+### Changed
+
+- Updated runtime dependencies: `@modelcontextprotocol/server` 2.6.0 and `dotenv` 18.0.10.
+- Updated development tooling, including TypeScript 6, Vitest 5, ESLint 10.17 and tsup 9, and the pinned GitHub Actions.
+
 ## [1.1.1] - 2026-11-26
 
 This release updates dependencies only. Tools, resources, and prompts are unchanged.
