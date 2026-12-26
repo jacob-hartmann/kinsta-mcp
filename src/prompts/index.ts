@@ -140,4 +140,63 @@ export function registerPrompts(server: McpServer): void {
       ],
     })
   );
+
+  server.registerPrompt(
+    "troubleshoot-site",
+    {
+      title: "Troubleshoot Site",
+      description: "Investigate errors or slowness on a Kinsta environment",
+      argsSchema: z.object({
+        env_id: z.string().describe("The environment ID to investigate"),
+        symptom: z.string().describe("What is going wrong"),
+      }),
+    },
+    (args) => ({
+      messages: [
+        {
+          role: "user" as const,
+          content: {
+            type: "text" as const,
+            text:
+              `Investigate this problem on environment ${args.env_id}: ${args.symptom}\n\n` +
+              `Steps:\n` +
+              `1. Use kinsta_logs_get to read the error log\n` +
+              `2. Use kinsta_analytics_response-codes to find error spikes\n` +
+              `3. Use kinsta_analytics_top-client-ips and kinsta_analytics_bot-traffic-flow to check for abusive traffic\n` +
+              `4. Use kinsta_plugins_list-wp to look for vulnerable or outdated plugins\n` +
+              `5. Explain the likely cause and propose a fix. Ask before changing anything`,
+          },
+        },
+      ],
+    })
+  );
+
+  server.registerPrompt(
+    "update-plugins",
+    {
+      title: "Update Plugins Safely",
+      description: "Back up an environment, then update its plugins",
+      argsSchema: z.object({
+        env_id: z.string().describe("The environment ID to update"),
+      }),
+    },
+    (args) => ({
+      messages: [
+        {
+          role: "user" as const,
+          content: {
+            type: "text" as const,
+            text:
+              `Update the plugins on environment ${args.env_id}.\n\n` +
+              `Steps:\n` +
+              `1. Use kinsta_plugins_list-wp with column "updatesAvailable" and show me the list, vulnerable ones first\n` +
+              `2. Ask which plugins to update\n` +
+              `3. Use kinsta_backups_create and wait with kinsta_operations_status\n` +
+              `4. Use kinsta_plugins_bulk-update, then check kinsta_operations_status\n` +
+              `5. Use kinsta_logs_get to check for new errors`,
+          },
+        },
+      ],
+    })
+  );
 }

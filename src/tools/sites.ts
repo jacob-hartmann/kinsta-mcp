@@ -1,270 +1,172 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getKinstaClient } from "../kinsta/client-factory.js";
+import type { ToolDef } from "./define.js";
 import {
-  formatAuthError,
-  formatError,
-  formatSuccess,
-  formatValidationError,
-  buildParams,
-  validateId,
-} from "./utils.js";
+  accepted,
+  any,
+  ASYNC,
+  bool,
+  flag,
+  list,
+  obj,
+  siteId,
+  str,
+  text,
+} from "./schemas.js";
 
-export function registerSiteTools(server: McpServer): void {
-  server.registerTool(
-    "kinsta_sites_list",
-    {
-      title: "List Sites",
-      description:
-        "List all WordPress sites in your Kinsta company. Optionally include environment details.",
-      inputSchema: z.object({
-        include_environments: z
-          .boolean()
-          .optional()
-          .describe("Include environment details for each site"),
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+const newName = text("Name of the new site as shown in MyKinsta.");
+const region = text("Region value from kinsta_company_regions.");
+
+export const domain = obj({ id: str, name: str, type: str, site_id: str });
+
+export const environment = obj({
+  id: str,
+  name: str,
+  display_name: str,
+  is_premium: bool,
+  is_blocked: bool,
+  web_root: str,
+  wordpress_version: str,
+  id_edge_cache: str,
+  cdn_cache_id: str,
+  image_optimization_type: str,
+  is_opt_out_from_automatic_php_update: bool,
+  is_additional_sftp_accounts_enabled: bool,
+  domains: list(domain),
+  primaryDomain: domain,
+  ssh_connection: any,
+  container_info: obj({ id: str, php_engine_version: str }),
+});
+
+/** WordPress install fields shared by site and environment creation. */
+export const wordpressInput = {
+  site_title: text("WordPress site title."),
+  admin_email: z.email().describe("Email of the WordPress admin user."),
+  admin_user: text("Username of the WordPress admin user."),
+  admin_password: text("Password of the WordPress admin user."),
+  wp_language: text("WordPress locale, for example en_US."),
+  is_multisite: flag("Install as a multisite network.").optional(),
+  is_subdomain_multisite: flag(
+    "For multisite: true for subdomains, false for subdirectories."
+  ).optional(),
+  woocommerce: flag("Deprecated by Kinsta. Install WooCommerce.").optional(),
+  wordpressseo: flag("Deprecated by Kinsta. Install Yoast SEO.").optional(),
+};
+
+export const siteTools: ToolDef[] = [
+  {
+    name: "kinsta_sites_list",
+    title: "List Sites",
+    description:
+      "List the company's WordPress sites, optionally with their environments.",
+    effect: "read",
+    path: "/sites",
+    company: "company",
+    input: {
+      include_environments: flag(
+        "Also return each site's environments, domains and SSH connection."
+      ).optional(),
     },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const companyId = clientResult.client.getCompanyId();
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites",
-        method: "GET",
-        params: buildParams({
-          company: companyId,
-          include_environments: args.include_environments?.toString(),
-        }),
-      });
-
-      if (!result.success) return formatError(result.error, "site");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_sites_get",
-    {
-      title: "Get Site",
-      description: "Get details for a specific Kinsta site by its ID.",
-      inputSchema: z.object({
-        site_id: z.string().describe("The site ID to retrieve"),
+    output: obj({
+      company: obj({
+        sites: list(
+          obj({
+            id: str,
+            name: str,
+            display_name: str,
+            status: str,
+            site_labels: list(any),
+            environments: list(environment),
+          })
+        ),
       }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
-    },
-    async (args, ctx) => {
-      const idError = validateId(args.site_id, "site_id");
-      if (idError) return formatValidationError(idError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/${args.site_id}`,
-        method: "GET",
-      });
-
-      if (!result.success) return formatError(result.error, "site");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_sites_create",
-    {
-      title: "Create Site",
-      description:
-        "Create a new WordPress site on Kinsta. Returns an operation_id to track progress.",
-      inputSchema: z.object({
-        install_mode: z.literal("new").default("new"),
-        display_name: z.string().describe("Display name for the new site"),
-        region: z
-          .string()
-          .describe(
-            "Deployment region (use kinsta_company_regions to list available regions)"
-          ),
-        admin_email: z.string().describe("WordPress admin email"),
-        admin_password: z.string().describe("WordPress admin password"),
-        admin_user: z.string().describe("WordPress admin username"),
-        site_title: z.string().describe("WordPress site title"),
-        wp_language: z
-          .string()
-          .describe("WordPress language code (e.g. en_US)"),
-        is_multisite: z
-          .boolean()
-          .optional()
-          .describe("Create as WordPress multisite"),
-        is_subdomain_multisite: z
-          .boolean()
-          .optional()
-          .describe("Use subdomain-based multisite"),
-        woocommerce: z.boolean().optional().describe("Install WooCommerce"),
-        wordpressseo: z.boolean().optional().describe("Install Yoast SEO"),
+    }),
+  },
+  {
+    name: "kinsta_sites_get",
+    title: "Get Site",
+    description: "Get one site with a short list of its environments.",
+    effect: "read",
+    path: "/sites/{site_id}",
+    input: { site_id: siteId },
+    output: obj({
+      site: obj({
+        id: str,
+        name: str,
+        display_name: str,
+        company_id: str,
+        status: str,
+        environments: list(environment),
       }),
-      annotations: { openWorldHint: true },
+    }),
+  },
+  {
+    name: "kinsta_sites_create",
+    title: "Create Site",
+    description: `Create a site with WordPress installed. Adds a billable site; limited to 5 requests per minute. ${ASYNC}`,
+    effect: "write",
+    method: "POST",
+    path: "/sites",
+    company: "company",
+    input: {
+      display_name: newName,
+      region,
+      install_mode: z
+        .literal("new")
+        .default("new")
+        .describe(
+          "Deprecated by Kinsta but still required: new installs WordPress."
+        ),
+      ...wordpressInput,
     },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const companyId = clientResult.client.getCompanyId();
-      const body: Record<string, unknown> = {
-        company: companyId,
-        install_mode: args.install_mode,
-        display_name: args.display_name,
-        region: args.region,
-        admin_email: args.admin_email,
-        admin_password: args.admin_password,
-        admin_user: args.admin_user,
-        site_title: args.site_title,
-        wp_language: args.wp_language,
-      };
-      if (args.is_multisite !== undefined)
-        body["is_multisite"] = args.is_multisite;
-      if (args.is_subdomain_multisite !== undefined)
-        body["is_subdomain_multisite"] = args.is_subdomain_multisite;
-      if (args.woocommerce !== undefined)
-        body["woocommerce"] = args.woocommerce;
-      if (args.wordpressseo !== undefined)
-        body["wordpressseo"] = args.wordpressseo;
-
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites",
-        method: "POST",
-        body,
-      });
-
-      if (!result.success) return formatError(result.error, "site");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_sites_create-plain",
-    {
-      title: "Create Plain Site",
-      description:
-        "Create a new plain (empty) site on Kinsta without WordPress installed. Returns an operation_id.",
-      inputSchema: z.object({
-        display_name: z.string().describe("Display name for the new site"),
-        region: z.string().describe("Deployment region"),
-      }),
-      annotations: { openWorldHint: true },
+    output: accepted,
+  },
+  {
+    name: "kinsta_sites_create-plain",
+    title: "Create Plain Site",
+    description: `Create a site with an empty live environment and no WordPress, for example to migrate into. Adds a billable site. ${ASYNC}`,
+    effect: "write",
+    method: "POST",
+    path: "/sites/plain",
+    company: "company",
+    input: { display_name: newName, region },
+    output: accepted,
+  },
+  {
+    name: "kinsta_sites_clone",
+    title: "Clone Site",
+    description: `Create a new site as a copy of an existing environment's files and database. Adds a billable site. ${ASYNC}`,
+    effect: "write",
+    method: "POST",
+    path: "/sites/clone",
+    company: "company",
+    input: {
+      display_name: newName,
+      source_env_id: text("ID of the environment to copy."),
     },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const companyId = clientResult.client.getCompanyId();
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/plain",
-        method: "POST",
-        body: {
-          company: companyId,
-          display_name: args.display_name,
-          region: args.region,
-        },
-      });
-
-      if (!result.success) return formatError(result.error, "site");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_sites_clone",
-    {
-      title: "Clone Site",
-      description:
-        "Clone an existing site to create a new site. Returns an operation_id.",
-      inputSchema: z.object({
-        display_name: z.string().describe("Display name for the cloned site"),
-        source_env_id: z
-          .string()
-          .describe("Source environment ID to clone from"),
-      }),
-      annotations: { openWorldHint: true },
+    output: accepted,
+  },
+  {
+    name: "kinsta_sites_delete",
+    title: "Delete Site",
+    description: `Permanently delete a site with all its environments, files and databases. Cannot be undone. ${ASYNC}`,
+    effect: "destructive",
+    idempotent: true,
+    method: "DELETE",
+    path: "/sites/{site_id}",
+    input: { site_id: siteId },
+    output: accepted,
+  },
+  {
+    name: "kinsta_sites_reset",
+    title: "Reset Site",
+    description: `Delete the site's files and database and replace them with a fresh WordPress install. The content is lost and cannot be restored by this call. ${ASYNC}`,
+    effect: "destructive",
+    method: "POST",
+    path: "/sites/{site_id}/reset-site",
+    input: {
+      site_id: siteId,
+      admin_password: text("Admin password of the fresh installation."),
     },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const companyId = clientResult.client.getCompanyId();
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/clone",
-        method: "POST",
-        body: {
-          company: companyId,
-          display_name: args.display_name,
-          source_env_id: args.source_env_id,
-        },
-      });
-
-      if (!result.success) return formatError(result.error, "site");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_sites_delete",
-    {
-      title: "Delete Site",
-      description:
-        "Delete a Kinsta site permanently. This action cannot be undone.",
-      inputSchema: z.object({
-        site_id: z.string().describe("The site ID to delete"),
-      }),
-      annotations: { destructiveHint: true, openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const idError = validateId(args.site_id, "site_id");
-      if (idError) return formatValidationError(idError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/${args.site_id}`,
-        method: "DELETE",
-      });
-
-      if (!result.success) return formatError(result.error, "site");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_sites_reset",
-    {
-      title: "Reset Site",
-      description:
-        "Reset a Kinsta site to a fresh WordPress install. This removes all existing data.",
-      inputSchema: z.object({
-        site_id: z.string().describe("The site ID to reset"),
-        admin_password: z
-          .string()
-          .describe("New WordPress admin password after reset"),
-      }),
-      annotations: { destructiveHint: true, openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const idError = validateId(args.site_id, "site_id");
-      if (idError) return formatValidationError(idError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/${args.site_id}/reset-site`,
-        method: "POST",
-        body: {
-          admin_password: args.admin_password,
-        },
-      });
-
-      if (!result.success) return formatError(result.error, "site");
-      return formatSuccess(result.data);
-    }
-  );
-}
+    output: accepted,
+  },
+];

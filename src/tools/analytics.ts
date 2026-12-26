@@ -1,194 +1,244 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getKinstaClient } from "../kinsta/client-factory.js";
-import {
-  formatAuthError,
-  formatError,
-  formatSuccess,
-  formatValidationError,
-  buildParams,
-  validateId,
-} from "./utils.js";
+import type { ToolDef } from "./define.js";
+import { any, envId, list, num, obj, siteId, str } from "./schemas.js";
 
-const analyticsInputSchema = z.object({
-  env_id: z.string().describe("The environment ID"),
-  time_span: z.enum(["24_hours", "7_days", "30_days", "60_days"]).optional(),
-  from: z.string().optional().describe("Custom start date (YYYY-MM-DD)"),
-  to: z.string().optional().describe("Custom end date (YYYY-MM-DD)"),
+const date = (edge: string): z.ZodOptional<z.ZodString> =>
+  z
+    .string()
+    .describe(
+      `${edge} of a custom period (YYYY-MM-DD or ISO 8601). Use from and to together instead of time_span.`
+    )
+    .optional();
+
+const period = {
+  env_id: envId,
+  time_span: z
+    .enum(["24_hours", "7_days", "30_days", "60_days"])
+    .optional()
+    .describe("Period ending now (default 7_days)."),
+  from: date("Start"),
+  to: date("End"),
+};
+
+const series = obj({
+  analytics: obj({
+    analytics_response: obj({
+      key: str,
+      data: list(
+        obj({
+          name: str,
+          total: num,
+          views: str,
+          ip: str,
+          value: str,
+          response_code: str,
+          dataset: list(any),
+          data: list(any),
+        })
+      ),
+    }),
+  }),
 });
 
-function registerAnalyticsTool(
-  server: McpServer,
-  name: string,
+function environmentTool(
+  suffix: string,
   title: string,
   description: string,
-  pathSuffix: string
-): void {
-  server.registerTool(
-    name,
-    {
-      title,
-      description,
-      inputSchema: analyticsInputSchema,
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
-    },
-    async (args, ctx) => {
-      const idError = validateId(args.env_id, "env_id");
-      if (idError) return formatValidationError(idError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/analytics/${pathSuffix}`,
-        method: "GET",
-        params: buildParams({
-          company_id: clientResult.client.getCompanyId(),
-          time_span: args.time_span,
-          from: args.from,
-          to: args.to,
-        }),
-      });
-      if (!result.success) return formatError(result.error, "analytics");
-      return formatSuccess(result.data);
-    }
-  );
+  endpoint = suffix,
+  output: z.ZodType = series
+): ToolDef {
+  return {
+    name: `kinsta_analytics_${suffix}`,
+    title,
+    description,
+    effect: "read",
+    path: `/sites/environments/{env_id}/analytics/${endpoint}`,
+    company: "company_id",
+    input: period,
+    output,
+  };
 }
 
-function registerUsageTool(
-  server: McpServer,
-  name: string,
+function usageTool(
+  segment: string,
   title: string,
   description: string,
-  pathSegment: string
-): void {
-  server.registerTool(
-    name,
-    {
-      title,
-      description,
-      inputSchema: z.object({ site_id: z.string().describe("The site ID") }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
-    },
-    async (args, ctx) => {
-      const idError = validateId(args.site_id, "site_id");
-      if (idError) return formatValidationError(idError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/${args.site_id}/usage/${pathSegment}/this-month`,
-        method: "GET",
-      });
-      if (!result.success) return formatError(result.error, "analytics");
-      return formatSuccess(result.data);
-    }
-  );
+  field: string,
+  value: string
+): ToolDef {
+  return {
+    name: `kinsta_analytics_${segment}-usage`,
+    title,
+    description,
+    effect: "read",
+    path: `/sites/{site_id}/usage/${segment}/this-month`,
+    input: { site_id: siteId },
+    output: obj({
+      site: obj({ id: str, [field]: obj({ [value]: num }) }),
+    }),
+  };
 }
 
-export function registerAnalyticsTools(server: McpServer): void {
-  registerAnalyticsTool(
-    server,
-    "kinsta_analytics_visits",
+const labelled = { label: str, total: num };
+const overTime = (key: string): z.ZodType =>
+  list(
+    obj({
+      [key]: str,
+      ...labelled,
+      timeline: list(obj({ date: str, requests: num })),
+    })
+  );
+
+export const analyticsTools: ToolDef[] = [
+  environmentTool(
+    "visits",
     "Get Visit Analytics",
-    "Get visitor analytics for an environment.",
-    "visits"
-  );
-  registerUsageTool(
-    server,
-    "kinsta_analytics_visits-usage",
+    "Visits (unique IPs) of an environment over a period."
+  ),
+  usageTool(
+    "visits",
     "Get Monthly Visit Usage",
-    "Get this month's billable visit usage for a site.",
+    "This month's billable visits of a site.",
+    "this_month_usage",
     "visits"
-  );
-  registerAnalyticsTool(
-    server,
-    "kinsta_analytics_bandwidth",
+  ),
+  environmentTool(
+    "bandwidth",
     "Get Bandwidth Analytics",
-    "Get bandwidth analytics for an environment.",
-    "bandwidth"
-  );
-  registerUsageTool(
-    server,
-    "kinsta_analytics_bandwidth-usage",
+    "Server bandwidth of an environment over a period."
+  ),
+  usageTool(
+    "bandwidth",
     "Get Monthly Bandwidth Usage",
-    "Get this month's billable bandwidth usage for a site.",
+    "This month's billable server bandwidth of a site.",
+    "this_month_usage",
     "bandwidth"
-  );
-  registerAnalyticsTool(
-    server,
-    "kinsta_analytics_cdn-bandwidth",
+  ),
+  environmentTool(
+    "cdn-bandwidth",
     "Get CDN Bandwidth Analytics",
-    "Get CDN bandwidth analytics for an environment.",
-    "cdn-bandwidth"
-  );
-  registerUsageTool(
-    server,
-    "kinsta_analytics_cdn-bandwidth-usage",
+    "CDN bandwidth of an environment over a period."
+  ),
+  usageTool(
+    "cdn-bandwidth",
     "Get Monthly CDN Bandwidth Usage",
-    "Get this month's billable CDN bandwidth usage for a site.",
-    "cdn-bandwidth"
-  );
-  server.registerTool(
-    "kinsta_analytics_disk-space",
-    {
-      title: "Get Disk Space Analytics",
-      description: "Get disk space analytics for an environment.",
-      inputSchema: analyticsInputSchema.extend({
-        time_span: z.enum(["7_days", "30_days", "60_days"]).optional(),
-        time_zone: z.string().regex(/^-?(0[0-9]|1[0-4]):00$/),
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+    "This month's billable CDN bandwidth of a site.",
+    "this_month_cdn_usage",
+    "bandwidth"
+  ),
+  {
+    ...environmentTool(
+      "disk-space",
+      "Get Disk Space Analytics",
+      "Daily disk space use of an environment.",
+      "diskspace"
+    ),
+    input: {
+      ...period,
+      time_span: z
+        .enum(["7_days", "30_days", "60_days"])
+        .optional()
+        .describe("Period ending now (default 7_days)."),
+      time_zone: z
+        .string()
+        .regex(/^-?(0[0-9]|1[0-4]):00$/)
+        .describe(
+          "Whole-hour UTC offset such as 02:00 or -05:00, for daily points."
+        ),
     },
-    async (args, ctx) => {
-      const idError = validateId(args.env_id, "env_id");
-      if (idError) return formatValidationError(idError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/analytics/diskspace`,
-        method: "GET",
-        params: buildParams({
-          company_id: clientResult.client.getCompanyId(),
-          time_span: args.time_span,
-          time_zone: args.time_zone,
-          from: args.from,
-          to: args.to,
+  },
+  environmentTool(
+    "top-countries",
+    "Top Countries",
+    "Countries sending the most requests."
+  ),
+  environmentTool(
+    "top-cities",
+    "Top Cities",
+    "Cities sending the most requests."
+  ),
+  environmentTool(
+    "top-client-ips",
+    "Top Client IPs",
+    "Client IP addresses sending the most requests."
+  ),
+  environmentTool(
+    "top-asns",
+    "Top ASNs",
+    "Networks (ASNs) sending the most requests."
+  ),
+  environmentTool(
+    "top-browsers",
+    "Top Browsers",
+    "Browsers sending the most requests."
+  ),
+  environmentTool(
+    "top-hosts",
+    "Top Hosts",
+    "Host names receiving the most requests."
+  ),
+  environmentTool(
+    "top-referrers",
+    "Top Referrers",
+    "Referrers of the most requests."
+  ),
+  environmentTool(
+    "top-uas",
+    "Top User Agents",
+    "User agents sending the most requests."
+  ),
+  environmentTool(
+    "visits-dispersion",
+    "Visit Dispersion",
+    "Share of visits by device type per day."
+  ),
+  environmentTool(
+    "response-codes",
+    "Response Codes",
+    "Requests per HTTP response code over time, to spot error spikes."
+  ),
+  environmentTool(
+    "bot-requests",
+    "Bot Traffic Over Time",
+    "Requests per traffic type over time.",
+    "bot-protection/requests",
+    obj({ analytics: obj({ requests_over_time: overTime("traffic_type") }) })
+  ),
+  environmentTool(
+    "bot-results",
+    "Bot Protection Results",
+    "Allowed, challenged and blocked requests over time.",
+    "bot-protection/protection-results",
+    obj({
+      analytics: obj({ protection_results_over_time: overTime("result") }),
+    })
+  ),
+  environmentTool(
+    "bot-breakdown",
+    "Bot Traffic Breakdown",
+    "Top paths, user agents, countries and IPs per traffic type.",
+    "bot-protection/top-breakdown",
+    obj({
+      analytics: obj({
+        top_requests_breakdown: list(
+          obj({ traffic_type: str, ...labelled, breakdowns: any })
+        ),
+      }),
+    })
+  ),
+  environmentTool(
+    "bot-traffic-flow",
+    "Bot Traffic Flow",
+    "Totals per traffic type and how bot protection handled them.",
+    "bot-protection/traffic-flow",
+    obj({
+      analytics: obj({
+        traffic_flow: obj({
+          traffic_types: list(obj({ traffic_type: str, ...labelled })),
+          results: list(obj({ result: str, ...labelled })),
+          flows: any,
         }),
-      });
-      if (!result.success) return formatError(result.error, "analytics");
-      return formatSuccess(result.data);
-    }
-  );
-
-  const extraAnalytics: [string, string, string][] = [
-    ["top-countries", "Top Countries", "Get top visitor countries."],
-    ["top-cities", "Top Cities", "Get top visitor cities."],
-    ["top-client-ips", "Top Client IPs", "Get top client IP addresses."],
-    ["top-asns", "Top ASNs", "Get top autonomous system numbers."],
-    ["top-browsers", "Top Browsers", "Get top browsers."],
-    ["top-hosts", "Top Hosts", "Get top hosts."],
-    ["top-referrers", "Top Referrers", "Get top referrers."],
-    ["top-uas", "Top User Agents", "Get top user agents."],
-    ["visits-dispersion", "Visit Dispersion", "Get visit dispersion."],
-    ["response-codes", "Response Codes", "Get response code breakdown."],
-  ];
-  for (const [suffix, title, description] of extraAnalytics) {
-    registerAnalyticsTool(
-      server,
-      `kinsta_analytics_${suffix}`,
-      title,
-      description,
-      suffix
-    );
-  }
-}
+      }),
+    })
+  ),
+];

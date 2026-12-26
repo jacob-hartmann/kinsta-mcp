@@ -7,6 +7,51 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-26
+
+One tool for every operation in Kinsta API 1.130.0 (129 tools), with typed results.
+
+### Breaking changes
+
+| Old                                                                                                                          | New                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env_id` on `kinsta_edge-cache_clear`, `kinsta_edge-cache_toggle`, `kinsta_cdn_clear-cache`, `kinsta_cdn_image-optimization` | `environment_id`                                                                                                                                                      |
+| `backup_id` as a string on `kinsta_backups_delete`                                                                           | a number                                                                                                                                                              |
+| `offset` on `kinsta_environments_redirects`                                                                                  | `index`, a page number starting at 1                                                                                                                                  |
+| `limit`, `offset`, `key`, `order`, `search_query`, `regex_search` on `kinsta_environments_redirects_update`                  | removed                                                                                                                                                               |
+| Untyped `rules_to_update` and `new_value`                                                                                    | Typed rules with `domain`, `from`, `to` and `type`. `rules_to_update` holds the rules to add, replace or delete. `new_value` is one replacement rule, for UPDATE only |
+| Any string as `exp_interval`                                                                                                 | `hours_24`, `days_7`, `days_30`, `days_90` or `never`                                                                                                                 |
+| Longer `display_name` on `kinsta_environments_clone`                                                                         | At most 12 characters                                                                                                                                                 |
+| Any `wp_command` starting with `wp `                                                                                         | At most 5000 characters, limited to the characters Kinsta accepts                                                                                                     |
+
+Results are now also returned as `structuredContent`. Array responses are wrapped as `{ "items": [...] }`.
+
+### Added
+
+- Tools for bot protection and its analytics, custom SSL certificates, clearing all caches, single company users and their roles, invites and site labels.
+- Output schemas, titles, input descriptions and all four annotations on every tool.
+- `KINSTA_TOOLSETS` and `KINSTA_READ_ONLY`.
+- Resources `kinsta://domains` and `kinsta://domains/{domain_id}/dns-records`, ID completion on resource templates, and cache hints.
+- Prompts `troubleshoot-site` and `update-plugins`.
+- Retries for rate limits and, on repeatable requests, gateway and network errors.
+
+### Changed
+
+- `kinsta_plugins_list` and `kinsta_themes_list` are marked deprecated, as in Kinsta's API. Use the `list-wp` tools.
+- Tool errors say what to do next.
+- A missing resource returns the protocol's invalid params error (-32602).
+
+### Fixed
+
+- `kinsta_operations_status` rejected real operation IDs because they contain a colon.
+- Plugin and theme filters are now sent in the request body, as Kinsta documents them.
+- Empty responses are treated as success.
+- Redirect rule fields, paging, password expiration values and WP-CLI limits match the API.
+
+### Security
+
+- Redirects from the API are refused, so the API key is not sent anywhere else.
+
 ## [1.2.0] - 2026-12-26
 
 Dependency release. Tools, resources and prompts are unchanged.

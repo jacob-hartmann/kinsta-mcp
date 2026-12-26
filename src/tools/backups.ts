@@ -1,213 +1,122 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getKinstaClient } from "../kinsta/client-factory.js";
+import type { ToolDef } from "./define.js";
 import {
-  formatAuthError,
-  formatError,
-  formatSuccess,
-  formatValidationError,
-  validateId,
-} from "./utils.js";
+  accepted,
+  ASYNC,
+  bool,
+  envId,
+  list,
+  num,
+  obj,
+  str,
+  text,
+  userId,
+} from "./schemas.js";
 
-export function registerBackupTools(server: McpServer): void {
-  server.registerTool(
-    "kinsta_backups_list",
-    {
-      title: "List Backups",
-      description: "List all backups for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
+const backupId = z
+  .number()
+  .int()
+  .describe("Backup ID, the id from kinsta_backups_list.");
+
+export const backupTools: ToolDef[] = [
+  {
+    name: "kinsta_backups_list",
+    title: "List Backups",
+    description:
+      "List the restorable backups (scheduled, manual, system) of an environment.",
+    effect: "read",
+    path: "/sites/environments/{env_id}/backups",
+    input: { env_id: envId },
+    output: obj({
+      environment: obj({
+        display_name: str,
+        backups: list(
+          obj({ id: num, name: str, note: str, type: str, created_at: num })
+        ),
       }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/backups`,
-        method: "GET",
-      });
-
-      if (!result.success) return formatError(result.error, "backup");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_backups_downloadable",
-    {
-      title: "List Downloadable Backups",
-      description: "List downloadable backups for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
+    }),
+  },
+  {
+    name: "kinsta_backups_downloadable",
+    title: "List Downloadable Backups",
+    description:
+      "List generated backup archives and their download links, which grant access to the site's data.",
+    effect: "read",
+    path: "/sites/environments/{env_id}/downloadable-backups",
+    input: { env_id: envId },
+    output: obj({
+      environment: obj({
+        display_name: str,
+        downloadable_backups: list(
+          obj({
+            id: str,
+            created_at: num,
+            expires_at: num,
+            download_link: str,
+            is_generation_in_progress: bool,
+          })
+        ),
       }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+    }),
+  },
+  {
+    name: "kinsta_backups_create",
+    title: "Create Backup",
+    description: `Create a manual backup of files and database. Manual backups have a plan limit. ${ASYNC}`,
+    effect: "write",
+    method: "POST",
+    path: "/sites/environments/{env_id}/manual-backups",
+    input: {
+      env_id: envId,
+      tag: text("Label for the backup.").optional(),
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/downloadable-backups`,
-        method: "GET",
-      });
-
-      if (!result.success) return formatError(result.error, "backup");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_backups_create",
-    {
-      title: "Create Backup",
-      description:
-        "Create a manual backup for an environment. Returns an operation_id.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        tag: z
-          .string()
-          .optional()
-          .describe("Optional tag/label for the backup"),
-      }),
-      annotations: { openWorldHint: true },
+    output: accepted,
+  },
+  {
+    name: "kinsta_backups_restore",
+    title: "Restore Backup",
+    description: `Restore a backup, overwriting the target environment's files and database, which may be the live website. ${ASYNC}`,
+    effect: "destructive",
+    method: "POST",
+    path: "/sites/environments/{target_env_id}/backups/restore",
+    input: {
+      target_env_id: envId.describe("ID of the environment to overwrite."),
+      backup_id: backupId,
+      notified_user_id: userId.describe(
+        "User ID to notify, from kinsta_company_users."
+      ),
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const body: Record<string, unknown> = {};
-      if (args.tag !== undefined) body["tag"] = args.tag;
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/manual-backups`,
-        method: "POST",
-        body: Object.keys(body).length > 0 ? body : undefined,
-      });
-
-      if (!result.success) return formatError(result.error, "backup");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_backups_restore",
-    {
-      title: "Restore Backup",
-      description:
-        "Restore an environment from a backup. This will overwrite the current environment. Returns an operation_id.",
-      inputSchema: z.object({
-        target_env_id: z.string().describe("The environment ID to restore to"),
-        backup_id: z.number().int().describe("The backup ID to restore from"),
-        notified_user_id: z.string().describe("User ID to notify"),
-      }),
-      annotations: { destructiveHint: true, openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.target_env_id, "target_env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.target_env_id}/backups/restore`,
-        method: "POST",
-        body: {
-          backup_id: args.backup_id,
-          notified_user_id: args.notified_user_id,
-        },
-      });
-
-      if (!result.success) return formatError(result.error, "backup");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_backups_delete",
-    {
-      title: "Delete Backup",
-      description: "Delete a backup. This action cannot be undone.",
-      inputSchema: z.object({
-        backup_id: z.string().describe("The backup ID to delete"),
-      }),
-      annotations: { destructiveHint: true, openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const backupIdError = validateId(args.backup_id, "backup_id");
-      if (backupIdError) return formatValidationError(backupIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/backups/${args.backup_id}`,
-        method: "DELETE",
-      });
-
-      if (!result.success) return formatError(result.error, "backup");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_backups_create-downloadable",
-    {
-      title: "Create Downloadable Backup",
-      description: "Create a downloadable backup for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-      }),
-      annotations: { openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/downloadable-backups`,
-        method: "POST",
-      });
-      if (!result.success) return formatError(result.error, "backup");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_backups_next-downloadable",
-    {
-      title: "Get Next Downloadable Backup Time",
-      description:
-        "Get when the next downloadable backup can be created for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/next-downloadable-backup-available`,
-        method: "GET",
-      });
-      if (!result.success) return formatError(result.error, "backup");
-      return formatSuccess(result.data);
-    }
-  );
-}
+    output: accepted,
+  },
+  {
+    name: "kinsta_backups_delete",
+    title: "Delete Backup",
+    description: `Permanently delete a backup. Cannot be undone. ${ASYNC}`,
+    effect: "destructive",
+    idempotent: true,
+    method: "DELETE",
+    path: "/sites/environments/backups/{backup_id}",
+    input: { backup_id: backupId },
+    output: accepted,
+  },
+  {
+    name: "kinsta_backups_create-downloadable",
+    title: "Create Downloadable Backup",
+    description: `Generate a downloadable archive. There is a waiting period between requests. ${ASYNC}`,
+    effect: "write",
+    method: "POST",
+    path: "/sites/environments/{env_id}/downloadable-backups",
+    input: { env_id: envId },
+    output: accepted,
+  },
+  {
+    name: "kinsta_backups_next-downloadable",
+    title: "Get Next Downloadable Backup Time",
+    description:
+      "Check whether a downloadable backup can be generated now, and if not, when.",
+    effect: "read",
+    path: "/sites/environments/{env_id}/next-downloadable-backup-available",
+    input: { env_id: envId },
+    output: obj({ is_backup_available: bool, reset_at: str }),
+  },
+];

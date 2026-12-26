@@ -1,0 +1,1736 @@
+{
+  "kinsta_company_users": {
+    "status": 200,
+    "body": {
+      "company": {
+        "users": [
+          {
+            "user": {
+              "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+              "email": "example@example.com",
+              "image": "https://www.gravatar.com/avatar/205e460b479e2e5b48aec07710c08d50",
+              "full_name": "John Doe",
+              "type_2fa": "email"
+            },
+            "capabilities": [
+              {
+                "id": "9c1f7b2e-3d4a-4f5b-8c6d-1e2f3a4b5c6d",
+                "type": "company",
+                "role": "company-admin",
+                "company_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                "site_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_company_users_get": {
+    "status": 200,
+    "body": {
+      "company": {
+        "user_by_id": {
+          "user": {
+            "id": "9c1e4d2a-1b3c-4f5a-8d6e-7f8a9b0c1d2e",
+            "email": "example@example.com",
+            "full_name": "John Doe",
+            "type_2fa": "email"
+          },
+          "capabilities": [
+            {
+              "role": "company-developer",
+              "id_company": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+              "id_site": "54fb80af-576c-4fdc-ba4f-b596c83f15a1"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_company_api-keys": {
+    "status": 200,
+    "body": {
+      "api_keys": [
+        {
+          "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+          "name": "Public API Key",
+          "status": "active",
+          "expires_at": "2028-08-21T08:15:21.872Z"
+        }
+      ]
+    }
+  },
+  "kinsta_dns_domains": {
+    "status": 200,
+    "body": {
+      "company": {
+        "domains": [
+          {
+            "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+            "name": "mydomain.com",
+            "site_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+            "is_active": true
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_dns_records": {
+    "status": 200,
+    "body": {
+      "domain": {
+        "dns_records": [
+          {
+            "type": "A",
+            "name": "abc.mydomain.com",
+            "ttl": 3600,
+            "resource_records": [
+              {
+                "value": "1.1.1.1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_dns_records_create": {
+    "status": 202,
+    "body": {
+      "operation_id": "domain:create-dns-record-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Creating a domain DNS record in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_dns_records_update": {
+    "status": 202,
+    "body": {
+      "operation_id": "domain:update-dns-record-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Updating a domain DNS record in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_dns_records_delete": {
+    "status": 202,
+    "body": {
+      "operation_id": "domain:delete-dns-record-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Deleting a domain DNS record in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_ssl_get": {
+    "status": 200,
+    "body": {
+      "ssl_certificates": [
+        {
+          "site_domain_id": "2f9a7c14-3b6d-4e81-9a52-8c0f1d7b6e34",
+          "name": "example.com",
+          "ssl": {
+            "is_custom": true,
+            "expires_on": "01/29/2022, 08:23 AM UTC"
+          }
+        }
+      ]
+    }
+  },
+  "kinsta_ssl_create": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:create-ssl-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Creating a custom SSL certificate in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_ssl_delete": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:remove-ssl-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Removing a custom SSL certificate in progress",
+      "status": 202
+    }
+  },
+  "kinsta_tools_clear-cache": {
+    "status": 202,
+    "body": {
+      "operation_id": "cache:clear-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Clearing site cache in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_environments_clear-all-cache": {
+    "status": 202,
+    "body": {
+      "operation_id": "environment:clear-all-cache-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Clearing all caches for the environment in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_tools_restart-php": {
+    "status": 202,
+    "body": {
+      "operation_id": "php:restart-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Restarting PHP in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_tools_php-version": {
+    "status": 202,
+    "body": {
+      "operation_id": "php:modify-version-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Modifying PHP version in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_sites_clone": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:clone-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Clone a site in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_sites_create-plain": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:add-plain-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Adding a plain site in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_sites_list": {
+    "status": 200,
+    "body": {
+      "company": {
+        "sites": [
+          {
+            "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+            "name": "firstsite",
+            "display_name": "First site",
+            "status": "live",
+            "site_labels": [
+              {
+                "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                "name": "Production"
+              }
+            ],
+            "environments": [
+              {
+                "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                "name": "live",
+                "display_name": "Live",
+                "is_blocked": false,
+                "id_edge_cache": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                "cdn_cache_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                "is_opt_out_from_automatic_php_update": false,
+                "web_root": "/release_v1",
+                "image_optimization_type": "lossy",
+                "is_additional_sftp_accounts_enabled": false,
+                "is_premium": false,
+                "wordpress_version": "6.3.1",
+                "domains": [
+                  {
+                    "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                    "name": "mydomain.com",
+                    "type": "live",
+                    "site_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1"
+                  }
+                ],
+                "primaryDomain": {
+                  "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                  "name": "mydomain.com",
+                  "type": "live",
+                  "site_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1"
+                },
+                "ssh_connection": {
+                  "ssh_port": "808080",
+                  "ssh_ip": {
+                    "external_ip": "1xx.1xx.1xx.1xx"
+                  }
+                },
+                "container_info": {
+                  "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                  "php_engine_version": "php8.3"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_sites_create": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:add-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Adding a site in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456,
+      "warning": "Deprecated fields used: woocommerce, wordpressseo. These fields will be removed in a future release."
+    }
+  },
+  "kinsta_sites_get": {
+    "status": 200,
+    "body": {
+      "site": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "name": "first-site",
+        "display_name": "Site Name",
+        "company_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "status": "live",
+        "environments": [
+          {
+            "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+            "name": "first-site",
+            "display_name": "First site",
+            "is_premium": false,
+            "is_blocked": false,
+            "domains": [
+              {
+                "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                "name": "mydomain.com",
+                "type": "live",
+                "site_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1"
+              }
+            ],
+            "primaryDomain": {
+              "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+              "name": "mydomain.com",
+              "type": "live",
+              "site_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_sites_delete": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:delete-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Deleting a site in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_plugins_list": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15b2",
+        "container_info": {
+          "id": "54fb80af-576c-4fdc-ba4f-b596c83f15c3",
+          "wp_plugins": {
+            "data": [
+              {
+                "name": "akismet",
+                "title": "Akismet Anti-Spam: Spam Protection",
+                "status": "active",
+                "version": "1.0.0",
+                "update": "available",
+                "update_version": "1.0.1",
+                "update_status": "updated"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "kinsta_plugins_update": {
+    "status": 202,
+    "body": {
+      "operation_id": "wp-plugin:update-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Updating WordPress plugin in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_plugins_bulk-update": {
+    "status": 202,
+    "body": {
+      "operation_id": "wp-plugin:bulk-update-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Bulk updating WordPress plugins in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_themes_list": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15b2",
+        "container_info": {
+          "id": "54fb80af-576c-4fdc-ba4f-b596c83f15c3",
+          "wp_themes": {
+            "data": [
+              {
+                "name": "twentytwentythree",
+                "title": "Twenty Twenty Three",
+                "status": "active",
+                "version": "1.0.0",
+                "update": "available",
+                "update_version": "1.0.1",
+                "update_status": "updated"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "kinsta_themes_update": {
+    "status": 202,
+    "body": {
+      "operation_id": "wp-theme:update-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Updating WordPress theme in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_themes_bulk-update": {
+    "status": 202,
+    "body": {
+      "operation_id": "wp-theme:bulk-update-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Bulk updating WordPress themes in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_domains_list": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "site_domains": [
+          {
+            "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+            "name": "mydomain.com",
+            "uses_cloudflare_dns": true
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_domains_add": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:add-domain-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Adding a site domain in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_domains_delete": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:delete-domain-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Deleting site domains in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_domains_verification": {
+    "status": 200,
+    "body": {
+      "site_domain": {
+        "verification_records": [
+          {
+            "name": "_acme-challenge.staging.example-site.io",
+            "value": "staging.example-site.io.kinstavalidation.app",
+            "type": "CNAME"
+          }
+        ],
+        "pointing_records": [
+          {
+            "name": "staging.example-site.io",
+            "value": "192.0.2.10",
+            "type": "A"
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_domains_set-primary": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:change-primary-domain-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Changing primary site domain in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_environments_list": {
+    "status": 200,
+    "body": {
+      "site": {
+        "environments": [
+          {
+            "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+            "name": "live",
+            "display_name": "Live",
+            "is_blocked": false,
+            "id_edge_cache": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+            "cdn_cache_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+            "is_opt_out_from_automatic_php_update": false,
+            "web_root": "/release_v1",
+            "image_optimization_type": "lossy",
+            "is_additional_sftp_accounts_enabled": false,
+            "is_premium": false,
+            "wordpress_version": "6.3.1",
+            "domains": [
+              {
+                "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                "name": "mydomain.com",
+                "type": "live",
+                "site_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1"
+              }
+            ],
+            "primaryDomain": {
+              "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+              "name": "mydomain.com",
+              "type": "live",
+              "site_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1"
+            },
+            "ssh_connection": {
+              "ssh_port": "808080",
+              "ssh_ip": {
+                "external_ip": "1xx.1xx.1xx.1xx"
+              }
+            },
+            "container_info": {
+              "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+              "php_engine_version": "php8.3"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_environments_create": {
+    "status": 202,
+    "body": {
+      "operation_id": "environments:add-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Adding an environment in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456,
+      "warning": "Deprecated fields used: woocommerce, wordpressseo, wordpress_plugin_edd. These fields will be removed in a future release."
+    }
+  },
+  "kinsta_environments_push": {
+    "status": 202,
+    "body": {
+      "operation_id": "environments:push-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Pushing an environment in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_sites_reset": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:reset-site-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Reset a site in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_environments_create-plain": {
+    "status": 202,
+    "body": {
+      "operation_id": "environment:plain-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Adding a plain site environment in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_environments_clone": {
+    "status": 202,
+    "body": {
+      "operation_id": "environment:clone-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Cloning a site environment in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_environments_delete": {
+    "status": 202,
+    "body": {
+      "operation_id": "environments:delete-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Deleting an environment in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_environments_php-allocation": {
+    "status": 202,
+    "body": {
+      "operation_id": "environments:change-environment-php-allocation-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Changing PHP allocation settings for a premium staging environment in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_environments_webroot": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:change-environment-webroot-subfolder-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Changing webroot subfolder for a site's live and standard staging environments in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_environments_php-allocation-site": {
+    "status": 202,
+    "body": {
+      "operation_id": "sites:change-site-php-allocation-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Changing PHP allocation settings for a site's live and standard staging environments in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_environments_files": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15b2",
+        "file_list": [
+          {
+            "name": "wp-content",
+            "path": "wp-content",
+            "children": [
+              {
+                "name": "plugins",
+                "path": "wp-content/plugins",
+                "children": [
+                  {
+                    "name": "akismet",
+                    "path": "wp-content/plugins/akismet"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_operations_status": {
+    "status": 200,
+    "body": {
+      "status": 200,
+      "message": "Operation finished successfully.",
+      "support_reference_id": 12345,
+      "data": null
+    }
+  },
+  "kinsta_edge-cache_clear": {
+    "status": 202,
+    "body": {
+      "operation_id": "edge-cache:clear-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Clearing site edge cache in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_edge-cache_toggle": {
+    "status": 202,
+    "body": {
+      "operation_id": "edge-cache:update-status-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Updating Site Edge Cache Status in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_cdn_clear-cache": {
+    "status": 202,
+    "body": {
+      "operation_id": "cdn-cache:clear-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Clearing site CDN cache in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_cdn_image-optimization": {
+    "status": 202,
+    "body": {
+      "operation_id": "cdn:update-image-optimization-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Updating Site Image Optimization in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_tools_denied-ips": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "ip_list": [
+          "127.0.0.1",
+          "128.0.0.1/32",
+          "2001:0db8:0a0b:12f0:0000:0000:0000:0001"
+        ]
+      }
+    }
+  },
+  "kinsta_tools_denied-ips_update": {
+    "status": 200,
+    "body": {
+      "result": null
+    }
+  },
+  "kinsta_backups_list": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "display_name": "MyEnvironment",
+        "backups": [
+          {
+            "id": 123456789,
+            "name": "mySiteName-1234567890-backupType",
+            "note": "Daily Auto Backup",
+            "type": "manual",
+            "created_at": 1665382600770
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_backups_downloadable": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "display_name": "MyEnvironment",
+        "downloadable_backups": [
+          {
+            "id": "1915fa3a-7ef4-4766-806d-71104be7deb0",
+            "created_at": 1665382600770,
+            "download_link": "https://example.com",
+            "expires_at": 1665382600770,
+            "is_generation_in_progress": true
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_backups_create-downloadable": {
+    "status": 202,
+    "body": {
+      "operation_id": "start-downloadable-backup-generation:update-status-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Starting downloadable backup generation in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_backups_next-downloadable": {
+    "status": 200,
+    "body": {
+      "is_backup_available": false,
+      "reset_at": "10/10/2026, 06:16 AM UTC"
+    }
+  },
+  "kinsta_backups_restore": {
+    "status": 202,
+    "body": {
+      "operation_id": "backups:restore-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Restoring a backup to environment in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_backups_create": {
+    "status": 202,
+    "body": {
+      "operation_id": "backups:add-manual-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Adding a manual backup to environment in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_backups_delete": {
+    "status": 202,
+    "body": {
+      "operation_id": "backups:remove-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Removing a backup in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_logs_get": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "container_info": {
+          "logs": "text"
+        }
+      }
+    }
+  },
+  "kinsta_sftp-users_toggle": {
+    "status": 202,
+    "body": {
+      "operation_id": "sftp-accounts:toggle-status-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Updating Additional SFTP Accounts Status in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_sftp-users_list": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "additional_sftp_accounts": [
+          {
+            "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+            "username": "test-user",
+            "root_directory": "/",
+            "is_active": true,
+            "permission": "write"
+          }
+        ],
+        "container_info": {
+          "additional_sftp_accounts_port": "12374"
+        }
+      }
+    }
+  },
+  "kinsta_sftp-users_add": {
+    "status": 202,
+    "body": {
+      "operation_id": "sftp-accounts:add-additional-sftp-account-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Adding Additional SFTP Account in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_sftp-users_remove": {
+    "status": 202,
+    "body": {
+      "operation_id": "sftp-accounts:remove-additional-sftp-account-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Removing Additional SFTP Account in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_environments_redirects": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "container_info": {
+          "redirect_rules": {
+            "rules": [
+              {
+                "from": "/",
+                "to": "https://example.com/login",
+                "type": "redirect",
+                "domain": "https://login.example.com",
+                "traffic_from_country": "US",
+                "traffic_from_country_name": "United States",
+                "traffic_from_city": "Nashville",
+                "displayed_location": "Nashville, United States"
+              }
+            ],
+            "redirect_rules_count": 100
+          }
+        }
+      },
+      "warning": "Deprecated fields used: offset. These fields will be removed in a future release."
+    }
+  },
+  "kinsta_environments_redirects_update": {
+    "status": 200,
+    "body": {
+      "result": null
+    }
+  },
+  "kinsta_company_regions": {
+    "status": 200,
+    "body": {
+      "company": {
+        "available_regions": [
+          {
+            "name": "Dallas US (us-south1)",
+            "region": "us-south1"
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_company_activity-logs": {
+    "status": 200,
+    "body": {
+      "company": {
+        "activity_logs": {
+          "items": [
+            {
+              "id": 34181968,
+              "site_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+              "created_at": 1665382600770,
+              "is_done": true,
+              "has_failed": false,
+              "has_warning": false,
+              "type": "deleteSite",
+              "public_error": "The environment is blocked by another process. Please try again a bit later.",
+              "ip_address": "203.0.113.42",
+              "initiated_by": {
+                "id": "admin-user",
+                "role": "admin",
+                "full_name": "Jane Smith",
+                "first_name": "Jane"
+              },
+              "user_agent_info": {
+                "browser_name": "Chrome",
+                "browser_version": "126.0.0",
+                "os_name": "macOS"
+              },
+              "api_key_info": {
+                "id": "cf5b98a0-6fdd-4997-9c1f-e73d566533be",
+                "name": "Public API Key"
+              },
+              "descriptions": ["Delete site \"Test ABC\""]
+            }
+          ],
+          "total": 42
+        }
+      }
+    }
+  },
+  "kinsta_environments_ssh_toggle": {
+    "status": 200,
+    "body": {
+      "result": null
+    }
+  },
+  "kinsta_environments_ssh_status": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "active_container": {
+          "is_ssh_enabled": true
+        }
+      }
+    }
+  },
+  "kinsta_environments_ssh_password-access": {
+    "status": 200,
+    "body": {
+      "result": null
+    }
+  },
+  "kinsta_environments_ssh_generate-password": {
+    "status": 200,
+    "body": {
+      "result": null
+    }
+  },
+  "kinsta_environments_ssh_ip-allowlist": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "active_container": {
+          "sftp_ip_allowlist": ["127.0.0.1"]
+        }
+      }
+    }
+  },
+  "kinsta_environments_ssh_ip-allowlist_update": {
+    "status": 200,
+    "body": {
+      "result": null
+    }
+  },
+  "kinsta_environments_ssh_config": {
+    "status": 200,
+    "body": {
+      "port": "12345",
+      "name": "My WordPress Site",
+      "host": "203.0.113.10",
+      "user": "mywordpresssite",
+      "ssh_command": "ssh mywordpresssite@203.0.113.10 -p 12345"
+    }
+  },
+  "kinsta_environments_ssh_password-expiration": {
+    "status": 200,
+    "body": {
+      "result": null
+    }
+  },
+  "kinsta_environments_ssh_password": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "sftp_password": "R8zXwTbVkJq9mN2p"
+      }
+    }
+  },
+  "kinsta_analytics_visits-usage": {
+    "status": 200,
+    "body": {
+      "site": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "this_month_usage": {
+          "visits": 100
+        }
+      }
+    }
+  },
+  "kinsta_analytics_bandwidth-usage": {
+    "status": 200,
+    "body": {
+      "site": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "this_month_usage": {
+          "bandwidth": 100
+        }
+      }
+    }
+  },
+  "kinsta_analytics_cdn-bandwidth-usage": {
+    "status": 200,
+    "body": {
+      "site": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "this_month_cdn_usage": {
+          "bandwidth": 100
+        }
+      }
+    }
+  },
+  "kinsta_analytics_cdn-bandwidth": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "cdnBandwidth",
+          "data": [
+            {
+              "name": "bandwidth",
+              "total": 1000,
+              "dataset": [
+                {
+                  "key": "2025-10-28T00:00:00",
+                  "value": "1000"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_visits": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "uniqueip",
+          "data": [
+            {
+              "name": "uniqueip",
+              "total": 1000,
+              "dataset": [
+                {
+                  "key": "2025-10-28T00:00:00",
+                  "value": "1000"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_bandwidth": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "bandwidth",
+          "data": [
+            {
+              "name": "bandwidth",
+              "total": 1000,
+              "dataset": [
+                {
+                  "key": "2025-10-28T00:00:00",
+                  "value": "1000"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_disk-space": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "diskSpaceUsage",
+          "data": [
+            {
+              "name": "diskSpaceUsage",
+              "total": 1000,
+              "dataset": [
+                {
+                  "key": "2025-10-28T00:00:00",
+                  "value": "1000"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_environments_wp-cli": {
+    "status": 202,
+    "body": {
+      "operation_id": "environment:run-wp-cli-command-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Running a WP CLI command in progress. Use the operation_id to check the status.",
+      "status": 202,
+      "support_reference_id": 123456
+    }
+  },
+  "kinsta_environments_phpmyadmin": {
+    "status": 200,
+    "body": {
+      "url": "https://mysqleditor-mysite.kinsta.cloud?app-key=4e8d3c9e7b9f4d2a87f1e27c0f61b2fa8f4a15de4e25c9f1f81ad0b2d0ef3c1a",
+      "expires_at": 1736914230000
+    }
+  },
+  "kinsta_plugins_list-wp": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "plugins": {
+          "items": [
+            {
+              "name": "akismet",
+              "title": "Akismet Anti-Spam: Spam Protection",
+              "status": "active",
+              "version": "1.0.0",
+              "update": "available",
+              "update_version": "1.0.1",
+              "update_status": "updated",
+              "is_version_vulnerable": false,
+              "is_update_version_vulnerable": false,
+              "auto_update_type": "Kinsta Automatic Update"
+            }
+          ],
+          "last_updated_at": "2026-01-01T12:00:00Z"
+        }
+      }
+    }
+  },
+  "kinsta_themes_list-wp": {
+    "status": 200,
+    "body": {
+      "environment": {
+        "themes": {
+          "items": [
+            {
+              "name": "twentytwentythree",
+              "title": "Twenty Twenty Three",
+              "status": "active",
+              "version": "1.0.0",
+              "update": "available",
+              "update_version": "1.0.1",
+              "update_status": "updated",
+              "is_version_vulnerable": false,
+              "is_update_version_vulnerable": false,
+              "auto_update_type": "Kinsta Automatic Update"
+            }
+          ],
+          "last_updated_at": "2026-01-01T12:00:00Z"
+        }
+      }
+    }
+  },
+  "kinsta_analytics_top-countries": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "countries",
+          "data": [
+            {
+              "name": "country",
+              "views": "1000"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_top-cities": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "cities",
+          "data": [
+            {
+              "name": "city",
+              "views": "1000"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_top-client-ips": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "topClientIPs",
+          "data": [
+            {
+              "ip": "203.0.113.10",
+              "value": "1000"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_top-asns": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "topAsnsRequests",
+          "data": [
+            {
+              "name": "AS12345",
+              "views": "1000"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_top-browsers": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "topBrowsersRequests",
+          "data": [
+            {
+              "name": "Chrome",
+              "views": "1000"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_top-hosts": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "topHostRequests",
+          "data": [
+            {
+              "name": "example.com",
+              "views": "1000"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_top-referrers": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "topReferrersRequests",
+          "data": [
+            {
+              "name": "google.com",
+              "views": "1000"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_top-uas": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "topUAsRequests",
+          "data": [
+            {
+              "name": "Mozilla/5.0",
+              "views": "1000"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_visits-dispersion": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "userAgent",
+          "data": [
+            {
+              "name": "mobile",
+              "dataset": [
+                {
+                  "date": "2025-11-08T00:00:00.000Z",
+                  "percent": "30.20"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_analytics_response-codes": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "analytics_response": {
+          "key": "responseCodeAggregates",
+          "data": [
+            {
+              "response_code": "200",
+              "data": [
+                {
+                  "key": "2025-11-08T00:00:00.000Z",
+                  "value": "50"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_auth_validate": {
+    "status": 200,
+    "body": {
+      "name": "my-api-key",
+      "expires_at": "1704081600000",
+      "company": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "status": "active"
+    }
+  },
+  "kinsta_company_plugins": {
+    "status": 200,
+    "body": {
+      "company": {
+        "plugins": {
+          "total": 15,
+          "last_updated_at": "2026-01-01T12:00:00Z",
+          "items": [
+            {
+              "name": "elementor",
+              "title": "Elementor",
+              "description": "Popular page builder.",
+              "latest_version": "3.22.1",
+              "is_latest_version_vulnerable": false,
+              "environment_count": 5,
+              "update_count": 2,
+              "environments": [
+                {
+                  "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                  "site_id": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                  "site_display_name": "My Awesome Site",
+                  "display_name": "Live",
+                  "plugin_status": "active",
+                  "plugin_update": "available",
+                  "plugin_version": "1.0.0",
+                  "is_plugin_version_vulnerable": false,
+                  "plugin_update_version": "1.0.1",
+                  "is_plugin_update_version_vulnerable": false,
+                  "plugin_update_status": "updated",
+                  "auto_update_type": "Kinsta Automatic Update"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_company_themes": {
+    "status": 200,
+    "body": {
+      "company": {
+        "themes": {
+          "total": 15,
+          "last_updated_at": "2026-01-01T12:00:00Z",
+          "items": [
+            {
+              "name": "twentytwentyone",
+              "title": "Twenty Twenty-One",
+              "description": "Default WordPress theme for 2021.",
+              "latest_version": "1.0",
+              "is_latest_version_vulnerable": false,
+              "environment_count": 5,
+              "update_count": 2,
+              "environments": [
+                {
+                  "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                  "site_id": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                  "site_display_name": "My Awesome Site",
+                  "display_name": "Live",
+                  "theme_status": "active",
+                  "theme_update": "available",
+                  "theme_version": "1.0.0",
+                  "is_theme_version_vulnerable": false,
+                  "theme_update_version": "1.0.1",
+                  "is_theme_update_version_vulnerable": false,
+                  "theme_update_status": "updated",
+                  "auto_update_type": "Kinsta Automatic Update"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "kinsta_environments_wpa_login-url": {
+    "status": 200,
+    "body": {
+      "login_link": "https://mysite.kinsta.cloud?wp-login.php?kinsta-wp-autologin=<token>"
+    }
+  },
+  "kinsta_environments_wpa_create-user": {
+    "status": 200,
+    "body": {
+      "create_wp_admin_user": true
+    }
+  },
+  "kinsta_environments_wpa_user-exists": {
+    "status": 200,
+    "body": {
+      "has_wp_admin_user": true
+    }
+  },
+  "kinsta_tools_force-https_get": {
+    "status": 200,
+    "body": {
+      "force_https_status": "ENABLED_REDIRECT_TO_PRIMARY"
+    }
+  },
+  "kinsta_tools_force-https_set": {
+    "status": 202,
+    "body": {
+      "operation_id": "force-https:update-status-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Updating Force HTTPS status in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_bot-protection_level": {
+    "status": 200,
+    "body": {
+      "bot_protection": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "level": "block-automations"
+      }
+    }
+  },
+  "kinsta_bot-protection_level_set": {
+    "status": 202,
+    "body": {
+      "operation_id": "environment:set-bot-protection-level-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Setting a bot protection level in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_tools_search-and-replace": {
+    "status": 202,
+    "body": {
+      "operation_id": "environments:search-and-replace-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "message": "Search and replace in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_company_users_set-company-role": {
+    "status": 202,
+    "body": {
+      "operation_id": "company:set-company-user-capabilities-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Set user capabilities for the company in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_company_users_set-site-roles": {
+    "status": 202,
+    "body": {
+      "operation_id": "company:set-site-user-capabilities-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Set users capabilities for the site in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_bot-protection_ai-crawlers": {
+    "status": 200,
+    "body": {
+      "bot_protection": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "ai_crawlers_blocking": "enabled"
+      }
+    }
+  },
+  "kinsta_bot-protection_ai-crawlers_set": {
+    "status": 202,
+    "body": {
+      "operation_id": "bot-protection:block-ai-crawlers-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Updating AI crawler block status in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_bot-protection_wp-automations": {
+    "status": 200,
+    "body": {
+      "bot_protection": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "wp_automations": "enabled"
+      }
+    }
+  },
+  "kinsta_bot-protection_wp-automations_set": {
+    "status": 202,
+    "body": {
+      "operation_id": "bot-protection:allow-wp-automations-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Updating WP automations allow status in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_bot-protection_exception-rules": {
+    "status": 200,
+    "body": {
+      "bot_protection": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "exception_rules": [
+          {
+            "id": "ip:skip:192.0.2.1",
+            "type": "ip",
+            "action": "skip",
+            "value": "192.0.2.1"
+          }
+        ],
+        "has_custom_waf_rules": false
+      }
+    }
+  },
+  "kinsta_bot-protection_exception-rules_add": {
+    "status": 202,
+    "body": {
+      "operation_id": "environment:add-bot-protection-exception-rule-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Adding a bot protection exception rule in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_bot-protection_exception-rules_remove": {
+    "status": 202,
+    "body": {
+      "operation_id": "environment:remove-bot-protection-exception-rule-54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+      "message": "Removing a bot protection exception rule in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_analytics_bot-traffic-flow": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "traffic_flow": {
+          "traffic_types": [
+            {
+              "traffic_type": "likely_humans",
+              "label": "Likely humans",
+              "total": 6000
+            }
+          ],
+          "results": [
+            {
+              "result": "blocked",
+              "label": "Blocked",
+              "total": 300
+            }
+          ],
+          "flows": {
+            "likely_bots": {
+              "allowed": 92848,
+              "challenged": 36720
+            },
+            "likely_humans": {
+              "allowed": 5100,
+              "challenged": 600,
+              "blocked": 300
+            }
+          }
+        }
+      }
+    }
+  },
+  "kinsta_analytics_bot-requests": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "requests_over_time": [
+          {
+            "traffic_type": "likely_humans",
+            "label": "Likely humans",
+            "total": 10572,
+            "timeline": [
+              {
+                "date": "2026-09-14T00:00:00.000Z",
+                "requests": 5286
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_analytics_bot-results": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "protection_results_over_time": [
+          {
+            "result": "blocked",
+            "label": "Blocked",
+            "total": 10572,
+            "timeline": [
+              {
+                "date": "2026-09-14T00:00:00.000Z",
+                "requests": 5286
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_analytics_bot-breakdown": {
+    "status": 200,
+    "body": {
+      "analytics": {
+        "top_requests_breakdown": [
+          {
+            "traffic_type": "likely_humans",
+            "label": "Likely humans",
+            "total": 160175,
+            "breakdowns": {
+              "top_paths": [
+                {
+                  "value": "/wp-login.php",
+                  "requests": 6079
+                }
+              ],
+              "top_user_agents": [
+                {
+                  "value": "Mozilla/5.0",
+                  "requests": 6079
+                }
+              ],
+              "top_countries": [
+                {
+                  "value": "US",
+                  "requests": 6079
+                }
+              ],
+              "top_ips": [
+                {
+                  "value": "192.0.2.1",
+                  "requests": 6079
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_invites_company": {
+    "status": 202,
+    "body": {
+      "operation_id": "company:invite-users-to-company-c3d4e5f6-a7b8-4c9d-8e1f-2a3b4c5d6e7f",
+      "message": "Invite users to company in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_invites_list": {
+    "status": 200,
+    "body": {
+      "company": {
+        "id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+        "pending_invitations": [
+          {
+            "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+            "email": "example@example.com",
+            "status": "pending",
+            "capabilities": [
+              {
+                "company_id": "54fb80af-576c-4fdc-ba4f-b596c83f15a1",
+                "site_id": null,
+                "role": "company-admin",
+                "type": "company"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "kinsta_invites_sites": {
+    "status": 202,
+    "body": {
+      "operation_id": "company:invite-users-to-sites-d4e5f6a7-b8c9-4d0e-9f2a-3b4c5d6e7f80",
+      "message": "Invite users to sites in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_invites_cancel": {
+    "status": 202,
+    "body": {
+      "operation_id": "company:cancel-invite-c3d4e5f6-a7b8-4c9d-8e1f-2a3b4c5d6e7f",
+      "message": "Cancelling invite in progress",
+      "status": 202
+    }
+  },
+  "kinsta_labels_list": {
+    "status": 200,
+    "body": {
+      "labels": [
+        {
+          "label_id": 42,
+          "label_name": "Production",
+          "site_names": ["First site", "Second site"]
+        }
+      ]
+    }
+  },
+  "kinsta_labels_add": {
+    "status": 202,
+    "body": {
+      "operation_id": "company:add-site-label-c3d4e5f6-a7b8-4c9d-8e1f-2a3b4c5d6e7f",
+      "message": "Adding a site label in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_labels_rename": {
+    "status": 202,
+    "body": {
+      "operation_id": "company:rename-site-label-c3d4e5f6-a7b8-4c9d-8e1f-2a3b4c5d6e7f",
+      "message": "Renaming a site label in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  },
+  "kinsta_labels_delete": {
+    "status": 202,
+    "body": {
+      "operation_id": "company:delete-site-label-c3d4e5f6-a7b8-4c9d-8e1f-2a3b4c5d6e7f",
+      "message": "Deleting a site label in progress. Use the operation_id to check the status.",
+      "status": 202
+    }
+  }
+}

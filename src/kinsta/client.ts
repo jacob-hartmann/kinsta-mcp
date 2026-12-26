@@ -1,228 +1,181 @@
 /**
- * Kinsta API Client
- *
- * Generic HTTP client wrapper for the Kinsta REST API.
- *
- * - Sets `Authorization: Bearer <API_KEY>` on all requests
- * - Centralizes error mapping into typed KinstaClientError
- * - Uses AbortController for request timeouts
+ * Kinsta REST API client: auth, timeout, retries and error mapping.
  */
 
-import { FETCH_TIMEOUT_MS } from "../constants.js";
+import { setTimeout as delay } from "node:timers/promises";
+import {
+  FETCH_TIMEOUT_MS,
+  MAX_RETRIES,
+  MAX_RETRY_WAIT_MS,
+} from "../constants.js";
+import { exchange, type HttpResponse } from "./http.js";
 import {
   KinstaClientError,
   type KinstaConfig,
-  type KinstaResult,
+  type KinstaErrorCode,
 } from "./types.js";
 
-// ---------------------------------------------------------------------------
-// HTTP Methods
-// ---------------------------------------------------------------------------
+export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
-type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-
-interface RequestOptions {
-  /** URL path relative to the base URL (e.g., "/sites") */
+export interface RequestOptions {
+  /** Path below the base URL, already URL-encoded. */
   path: string;
-  /** HTTP method (defaults to GET) */
   method?: HttpMethod;
-  /** Query parameters */
-  params?: Record<string, string>;
-  /** JSON request body */
+  query?: Record<string, string>;
   body?: unknown;
+  /** Allows retries after gateway and network errors. GET always is. */
+  idempotent?: boolean;
+  signal?: AbortSignal | undefined;
 }
 
-// ---------------------------------------------------------------------------
-// Client
-// ---------------------------------------------------------------------------
+type Sleep = (ms: number, signal?: AbortSignal) => Promise<unknown>;
 
-/**
- * Kinsta API Client
- *
- * Wraps the Kinsta REST API with typed error handling and auth.
- */
+const sleepFor: Sleep = (ms, signal) =>
+  delay(ms, undefined, signal ? { signal } : {});
+
+const GATEWAY_ERRORS = new Set([502, 503, 504]);
+
 export class KinstaClient {
   private readonly apiKey: string;
-  private readonly companyId: string;
   private readonly baseUrl: string;
+  readonly companyId: string;
 
-  constructor(config: KinstaConfig) {
+  constructor(
+    config: KinstaConfig,
+    private readonly sleep: Sleep = sleepFor
+  ) {
     this.apiKey = config.apiKey;
     this.companyId = config.companyId;
-    this.baseUrl = config.baseUrl.replace(/\/+$/, ""); // strip trailing slash
-  }
-
-  /** Get the company ID for this client */
-  getCompanyId(): string {
-    return this.companyId;
+    this.baseUrl = config.baseUrl.replace(/\/+$/, "");
   }
 
   /**
-   * Make an authenticated request to the Kinsta API.
+   * Returns the parsed JSON body, or `{}` for an empty one.
    *
-   * @param options - Request configuration
-   * @returns Typed result with data or error
+   * @throws {KinstaClientError}
    */
-  async request<T>(options: RequestOptions): Promise<KinstaResult<T>> {
-    const { path, method = "GET", params, body } = options;
+  async request(options: RequestOptions): Promise<unknown> {
+    const { method = "GET", signal } = options;
+    const idempotent = method === "GET" || options.idempotent === true;
 
-    // Build URL
-    const url = new URL(`${this.baseUrl}${path}`);
-    if (params) {
-      for (const [key, value] of Object.entries(params)) {
-        url.searchParams.set(key, value);
-      }
+    const url = new URL(`${this.baseUrl}${options.path}`);
+    for (const [key, value] of Object.entries(options.query ?? {})) {
+      url.searchParams.set(key, value);
+    }
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.apiKey}`,
+      Accept: "application/json",
+    };
+    let body: string | undefined;
+    if (options.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(options.body);
     }
 
-    // Set up timeout
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => {
-      controller.abort();
-    }, FETCH_TIMEOUT_MS);
-
-    try {
-      const headers: Record<string, string> = {
-        Authorization: `Bearer ${this.apiKey}`,
-        Accept: "application/json",
-      };
-
-      const init: RequestInit = {
-        method,
-        headers,
-        signal: controller.signal,
-      };
-
-      if (body !== undefined) {
-        headers["Content-Type"] = "application/json";
-        init.body = JSON.stringify(body);
-      }
-
-      const response = await fetch(url.toString(), init);
-
-      // Map HTTP status to typed error
-      if (!response.ok) {
-        return { success: false, error: await this.mapHttpError(response) };
-      }
-
-      // Parse response — guard against non-JSON bodies
-      let data: T;
+    for (let attempt = 0; ; attempt++) {
+      const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+      let response: HttpResponse;
       try {
-        data = (await response.json()) as T;
-      } catch {
-        return {
-          success: false,
-          error: new KinstaClientError(
-            "Received non-JSON response from the Kinsta API",
-            "UNKNOWN",
-            response.status,
-            false
-          ),
-        };
-      }
-      return { success: true, data };
-    } catch (err) {
-      return { success: false, error: this.mapNetworkError(err) };
-    } finally {
-      clearTimeout(timeoutId);
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // Error Mapping
-  // -------------------------------------------------------------------------
-
-  private async mapHttpError(response: Response): Promise<KinstaClientError> {
-    const status = response.status;
-
-    // Try to extract API error message from response body
-    let apiMessage: string | undefined;
-    try {
-      const body = (await response.json()) as Record<string, unknown>;
-      const msg = body["message"] ?? body["error"];
-      if (typeof msg === "string") {
-        apiMessage = msg;
-      }
-    } catch {
-      // Non-JSON error body — proceed without apiMessage
-    }
-
-    const suffix = apiMessage ? `: ${apiMessage}` : "";
-
-    switch (status) {
-      case 401:
-        return new KinstaClientError(
-          `Invalid or expired API key${suffix}`,
-          "UNAUTHORIZED",
-          status,
-          false,
-          apiMessage
-        );
-      case 403:
-        return new KinstaClientError(
-          `Your API key does not have permission to access this resource${suffix}`,
-          "FORBIDDEN",
-          status,
-          false,
-          apiMessage
-        );
-      case 404:
-        return new KinstaClientError(
-          `Resource not found${suffix}`,
-          "NOT_FOUND",
-          status,
-          false,
-          apiMessage
-        );
-      case 429:
-        return new KinstaClientError(
-          `Rate limit exceeded. Please wait before retrying.${suffix}`,
-          "RATE_LIMITED",
-          status,
-          true,
-          apiMessage
-        );
-      default:
-        if (status >= 400 && status < 500) {
-          return new KinstaClientError(
-            `Client error (${status})${suffix}`,
-            "VALIDATION_ERROR",
-            status,
-            false,
-            apiMessage
-          );
+        response = await exchange({
+          url,
+          method,
+          headers,
+          body,
+          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        });
+      } catch (err) {
+        if (signal?.aborted) {
+          throw new KinstaClientError("Request cancelled", "CANCELLED");
         }
-        return new KinstaClientError(
-          `Server error (${status})${suffix}`,
-          "SERVER_ERROR",
-          status,
-          true,
-          apiMessage
-        );
-    }
-  }
-
-  private mapNetworkError(err: unknown): KinstaClientError {
-    if (err instanceof Error) {
-      if (err.name === "AbortError") {
-        return new KinstaClientError(
-          "Request timed out",
-          "TIMEOUT",
-          undefined,
-          true
+        if (timeout.aborted) {
+          throw new KinstaClientError("Request timed out", "TIMEOUT");
+        }
+        if (idempotent && attempt < MAX_RETRIES) {
+          await this.sleep(backoff(attempt), signal);
+          continue;
+        }
+        throw new KinstaClientError(
+          `Network error: ${networkMessage(err)}`,
+          "NETWORK_ERROR"
         );
       }
-      return new KinstaClientError(
-        `Network error: ${err.message}`,
-        "NETWORK_ERROR",
-        undefined,
-        false
-      );
+
+      const { status } = response;
+      // 429 means the request was not processed, so any method may repeat it.
+      const retryable =
+        status === 429 || (idempotent && GATEWAY_ERRORS.has(status));
+      if (retryable && attempt < MAX_RETRIES) {
+        const wait = retryAfterMs(response.retryAfter) ?? backoff(attempt);
+        if (wait <= MAX_RETRY_WAIT_MS) {
+          await this.sleep(wait, signal);
+          continue;
+        }
+      }
+      return parse(response);
     }
-    return new KinstaClientError(
-      "Unknown error occurred",
+  }
+}
+
+function backoff(attempt: number): number {
+  return 1000 * 2 ** attempt;
+}
+
+/** Retry-After as delay seconds or an HTTP date. */
+function retryAfterMs(header: string | null): number | undefined {
+  if (header === null) return undefined;
+  const seconds = Number(header);
+  const ms = Number.isNaN(seconds)
+    ? Date.parse(header) - Date.now()
+    : seconds * 1000;
+  return Number.isNaN(ms) ? undefined : Math.max(0, ms);
+}
+
+function networkMessage(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const cause = err.cause instanceof Error ? ` (${err.cause.message})` : "";
+  return `${err.message}${cause}`;
+}
+
+function parse({ status, text, retryAfter }: HttpResponse): unknown {
+  let data: unknown;
+  let isJson = true;
+  try {
+    data = text.trim() === "" ? {} : JSON.parse(text);
+  } catch {
+    isJson = false;
+  }
+
+  if (status >= 200 && status < 300) {
+    if (isJson) return data;
+    throw new KinstaClientError(
+      "Received a non-JSON response from the Kinsta API",
       "UNKNOWN",
-      undefined,
-      false
+      status
     );
   }
+
+  if (status >= 300 && status < 400) {
+    throw new KinstaClientError(
+      "The API answered with a redirect, which is not followed. Check KINSTA_API_BASE_URL.",
+      "UNKNOWN",
+      status
+    );
+  }
+
+  const fields = (data ?? {}) as Record<string, unknown>;
+  const vendor = fields["message"] ?? fields["error"];
+  let message =
+    typeof vendor === "string" ? vendor : `Request failed with HTTP ${status}`;
+  if (status === 429 && retryAfter !== null) {
+    message += ` (Retry-After: ${retryAfter})`;
+  }
+  throw new KinstaClientError(message, errorCode(status), status);
+}
+
+function errorCode(status: number): KinstaErrorCode {
+  if (status === 401) return "UNAUTHORIZED";
+  if (status === 403) return "FORBIDDEN";
+  if (status === 404) return "NOT_FOUND";
+  if (status === 429) return "RATE_LIMITED";
+  return status < 500 ? "VALIDATION_ERROR" : "SERVER_ERROR";
 }

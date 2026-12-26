@@ -1,263 +1,115 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getKinstaClient } from "../kinsta/client-factory.js";
+import type { ToolDef } from "./define.js";
 import {
-  formatAuthError,
-  formatError,
-  formatSuccess,
-  formatValidationError,
-  buildParams,
-  validateId,
-} from "./utils.js";
+  accepted,
+  ASYNC,
+  bool,
+  envId,
+  list,
+  obj,
+  str,
+  text,
+} from "./schemas.js";
 
-export function registerPluginThemeTools(server: McpServer): void {
-  // ---------------------------------------------------------------------------
-  // Plugins
-  // ---------------------------------------------------------------------------
-  server.registerTool(
-    "kinsta_plugins_list",
+const item = obj({
+  name: str,
+  title: str,
+  status: str,
+  version: str,
+  update: str,
+  update_version: str,
+  update_status: str,
+  is_version_vulnerable: bool,
+  is_update_version_vulnerable: bool,
+  auto_update_type: str,
+});
+
+/** The four tools that exist identically for plugins and themes. */
+function tools(kind: "plugin" | "theme"): ToolDef[] {
+  const kinds = `${kind}s` as const;
+  const title = kind === "plugin" ? "Plugin" : "Theme";
+  const path = `/sites/environments/{env_id}/${kinds}`;
+  const slug = text(
+    `${title} slug, the name returned by kinsta_${kinds}_list-wp.`
+  );
+  return [
     {
-      title: "List Plugins",
-      description: "List all plugins for a Kinsta environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
+      name: `kinsta_${kinds}_list`,
+      title: `List ${title}s (deprecated)`,
+      description: `Deprecated by Kinsta: use kinsta_${kinds}_list-wp, which adds vulnerability flags and filters. Lists ${kinds} installed on an environment.`,
+      effect: "read",
+      path,
+      input: { env_id: envId },
+      output: obj({
+        environment: obj({
+          id: str,
+          container_info: obj({
+            id: str,
+            [`wp_${kinds}`]: obj({ data: list(item) }),
+          }),
+        }),
       }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
+    },
+    {
+      name: `kinsta_${kinds}_list-wp`,
+      title: `List WordPress ${title}s`,
+      description: `List ${kinds} on an environment with versions, available updates and vulnerability flags.`,
+      effect: "read",
+      path: `/sites/environments/{env_id}/wp-${kinds}`,
+      getBody: true,
+      input: {
+        env_id: envId,
+        status: z
+          .enum(["active", "inactive"])
+          .optional()
+          .describe("Only this activation status."),
+        column: z
+          .enum(["vulnerable", "updatesAvailable"])
+          .optional()
+          .describe(`Only vulnerable ${kinds}, or those with updates.`),
       },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/plugins`,
-        method: "GET",
-      });
-
-      if (!result.success) return formatError(result.error, "plugin");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_plugins_update",
-    {
-      title: "Update Plugin",
-      description:
-        "Update a single plugin to the latest version. Returns an operation_id.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        name: z.string().describe("The plugin name/slug to update"),
-        update_version: z.string().describe("The plugin version to install"),
+      output: obj({
+        environment: obj({
+          [kinds]: obj({ items: list(item), last_updated_at: str }),
+        }),
       }),
-      annotations: { openWorldHint: true },
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/plugins`,
-        method: "PUT",
-        body: { name: args.name, update_version: args.update_version },
-      });
-
-      if (!result.success) return formatError(result.error, "plugin");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_plugins_bulk-update",
     {
-      title: "Bulk Update Plugins",
-      description:
-        "Update multiple plugins to their latest versions at once. Returns an operation_id.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        plugins: z
-          .array(z.object({ name: z.string() }))
-          .describe("Plugins to update, identified by name/slug"),
-      }),
-      annotations: { openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/plugins/bulk-update`,
-        method: "PUT",
-        body: { plugins: args.plugins },
-      });
-
-      if (!result.success) return formatError(result.error, "plugin");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_plugins_list-wp",
-    {
-      title: "List WordPress Plugins",
-      description:
-        "List WordPress plugins with details from the WordPress.org repository for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        status: z.enum(["active", "inactive"]).optional(),
-        column: z.enum(["vulnerable", "updatesAvailable"]).optional(),
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
+      name: `kinsta_${kinds}_update`,
+      title: `Update ${title}`,
+      description: `Update one ${kind} to a version, overwriting its files on the site. ${ASYNC}`,
+      effect: "destructive",
+      idempotent: true,
+      method: "PUT",
+      path,
+      input: {
+        env_id: envId,
+        name: slug,
+        update_version: text("Version to update to."),
       },
+      output: accepted,
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/wp-plugins`,
-        method: "GET",
-        params: buildParams({ status: args.status, column: args.column }),
-      });
-
-      if (!result.success) return formatError(result.error, "plugin");
-      return formatSuccess(result.data);
-    }
-  );
-
-  // ---------------------------------------------------------------------------
-  // Themes
-  // ---------------------------------------------------------------------------
-  server.registerTool(
-    "kinsta_themes_list",
     {
-      title: "List Themes",
-      description: "List all themes for a Kinsta environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
+      name: `kinsta_${kinds}_bulk-update`,
+      title: `Bulk Update ${title}s`,
+      description: `Update several ${kinds} on an environment, overwriting their files. ${ASYNC}`,
+      effect: "destructive",
+      idempotent: true,
+      method: "PUT",
+      path: `${path}/bulk-update`,
+      input: {
+        env_id: envId,
+        [kinds]: z
+          .array(z.object({ name: slug }))
+          .min(1)
+          .describe(`The ${kinds} to update.`),
       },
+      output: accepted,
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/themes`,
-        method: "GET",
-      });
-
-      if (!result.success) return formatError(result.error, "theme");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_themes_update",
-    {
-      title: "Update Theme",
-      description:
-        "Update a single theme to the latest version. Returns an operation_id.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        name: z.string().describe("The theme name/slug to update"),
-        update_version: z.string().describe("The theme version to install"),
-      }),
-      annotations: { openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/themes`,
-        method: "PUT",
-        body: { name: args.name, update_version: args.update_version },
-      });
-
-      if (!result.success) return formatError(result.error, "theme");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_themes_bulk-update",
-    {
-      title: "Bulk Update Themes",
-      description:
-        "Update multiple themes to their latest versions at once. Returns an operation_id.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        themes: z
-          .array(z.object({ name: z.string() }))
-          .describe("Themes to update, identified by name/slug"),
-      }),
-      annotations: { openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/themes/bulk-update`,
-        method: "PUT",
-        body: { themes: args.themes },
-      });
-
-      if (!result.success) return formatError(result.error, "theme");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_themes_list-wp",
-    {
-      title: "List WordPress Themes",
-      description:
-        "List WordPress themes with details from the WordPress.org repository for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        status: z.enum(["active", "inactive"]).optional(),
-        column: z.enum(["vulnerable", "updatesAvailable"]).optional(),
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/wp-themes`,
-        method: "GET",
-        params: buildParams({ status: args.status, column: args.column }),
-      });
-
-      if (!result.success) return formatError(result.error, "theme");
-      return formatSuccess(result.data);
-    }
-  );
+  ];
 }
+
+export const pluginThemeTools: ToolDef[] = [
+  ...tools("plugin"),
+  ...tools("theme"),
+];

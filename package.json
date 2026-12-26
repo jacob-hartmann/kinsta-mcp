@@ -1,6 +1,6 @@
 {
   "name": "kinsta-mcp",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "Model Context Protocol (MCP) server for Kinsta WordPress hosting",
   "type": "module",
   "main": "./dist/index.js",
@@ -74,6 +74,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/inspector": "2.13.0",
     "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",

@@ -1,243 +1,129 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getKinstaClient } from "../kinsta/client-factory.js";
-import { formatAuthError, formatError, formatSuccess } from "./utils.js";
+import type { ToolDef } from "./define.js";
+import {
+  accepted,
+  ASYNC,
+  done,
+  envId,
+  flag,
+  list,
+  obj,
+  str,
+  text,
+} from "./schemas.js";
 
-export function registerSiteOperationTools(server: McpServer): void {
-  server.registerTool(
-    "kinsta_tools_clear-cache",
-    {
-      title: "Clear Cache",
-      description:
-        "Clear the server cache for an environment. Returns an operation_id.",
-      inputSchema: z.object({
-        environment_id: z
-          .string()
-          .describe("The environment ID to clear cache for"),
-      }),
-      annotations: { openWorldHint: true },
+export const siteOperationTools: ToolDef[] = [
+  {
+    name: "kinsta_tools_clear-cache",
+    title: "Clear Site Cache",
+    description: `Clear the server-side page cache (not CDN or edge). The live site is slower until it refills. ${ASYNC}`,
+    effect: "destructive",
+    idempotent: true,
+    method: "POST",
+    path: "/sites/tools/clear-cache",
+    input: { environment_id: envId },
+    output: accepted,
+  },
+  {
+    name: "kinsta_tools_restart-php",
+    title: "Restart PHP",
+    description: `Restart the PHP engine. Requests in progress can be interrupted. ${ASYNC}`,
+    effect: "write",
+    method: "POST",
+    path: "/sites/tools/restart-php",
+    input: { environment_id: envId },
+    output: accepted,
+  },
+  {
+    name: "kinsta_tools_php-version",
+    title: "Change PHP Version",
+    description: `Change the PHP version of an environment. Incompatible code can break the website. ${ASYNC}`,
+    effect: "write",
+    idempotent: true,
+    method: "PUT",
+    path: "/sites/tools/modify-php-version",
+    input: {
+      environment_id: envId,
+      php_version: text("Version without the php prefix, for example 8.3."),
+      is_opt_out_from_automatic_php_update: flag(
+        "Exclude from Kinsta's automatic PHP updates."
+      ).optional(),
     },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/tools/clear-cache",
-        method: "POST",
-        body: { environment_id: args.environment_id },
-      });
-
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_tools_restart-php",
-    {
-      title: "Restart PHP",
-      description: "Restart PHP for an environment. Returns an operation_id.",
-      inputSchema: z.object({
-        environment_id: z
-          .string()
-          .describe("The environment ID to restart PHP for"),
-      }),
-      annotations: { openWorldHint: true },
+    output: accepted,
+  },
+  {
+    name: "kinsta_tools_denied-ips",
+    title: "Get Denied IPs",
+    description: "Get the IP addresses and ranges blocked on an environment.",
+    effect: "read",
+    path: "/sites/tools/denied-ips",
+    input: { environment_id: envId },
+    output: obj({ environment: obj({ id: str, ip_list: list(str) }) }),
+  },
+  {
+    name: "kinsta_tools_denied-ips_update",
+    title: "Replace Denied IPs",
+    description:
+      "Replace the whole denied IP list; entries left out are unblocked. A wrong range blocks real visitors.",
+    effect: "destructive",
+    idempotent: true,
+    method: "PUT",
+    path: "/sites/tools/denied-ips",
+    input: {
+      environment_id: envId,
+      ip_list: z
+        .array(z.string())
+        .describe("Complete list of IPv4/IPv6 addresses and IPv4 CIDR ranges."),
     },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/tools/restart-php",
-        method: "POST",
-        body: { environment_id: args.environment_id },
-      });
-
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_tools_php-version",
-    {
-      title: "Change PHP Version",
-      description:
-        "Change the PHP version for an environment. Returns an operation_id.",
-      inputSchema: z.object({
-        environment_id: z.string().describe("The environment ID"),
-        php_version: z
-          .string()
-          .describe("PHP version to switch to (e.g. 8.1, 8.2, 8.3)"),
-        is_opt_out_from_automatic_php_update: z
-          .boolean()
-          .optional()
-          .describe("Opt out of automatic PHP updates"),
-      }),
-      annotations: { openWorldHint: true },
+    output: done,
+  },
+  {
+    name: "kinsta_tools_force-https_get",
+    title: "Get Force HTTPS Status",
+    description: "Get whether HTTP requests are redirected to HTTPS.",
+    effect: "read",
+    path: "/sites/environments/{env_id}/force-https-status",
+    input: { env_id: envId },
+    output: obj({ force_https_status: str }),
+  },
+  {
+    name: "kinsta_tools_force-https_set",
+    title: "Set Force HTTPS Status",
+    description: `Change how the live site redirects HTTP to HTTPS. ${ASYNC}`,
+    effect: "write",
+    idempotent: true,
+    method: "POST",
+    path: "/sites/environments/{env_id}/force-https-status",
+    input: {
+      env_id: envId,
+      type: z
+        .enum(["ENABLED_FOR_ALL", "ENABLED_REDIRECT_TO_PRIMARY", "DISABLED"])
+        .describe(
+          "Redirect on the requested domain, to the primary domain, or not at all."
+        ),
     },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const body: Record<string, unknown> = {
-        environment_id: args.environment_id,
-        php_version: args.php_version,
-      };
-      if (args.is_opt_out_from_automatic_php_update !== undefined)
-        body["is_opt_out_from_automatic_php_update"] =
-          args.is_opt_out_from_automatic_php_update;
-
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/tools/modify-php-version",
-        method: "PUT",
-        body,
-      });
-
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_tools_denied-ips",
-    {
-      title: "Get Denied IPs",
-      description:
-        "Get the list of denied (blocked) IP addresses for an environment.",
-      inputSchema: z.object({
-        environment_id: z.string().describe("The environment ID"),
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+    output: accepted,
+  },
+  {
+    name: "kinsta_tools_search-and-replace",
+    title: "Search and Replace",
+    description: `Search the database and, with perform_replacement, overwrite every match. Without it this is a dry run; back up first. ${ASYNC}`,
+    effect: "destructive",
+    method: "POST",
+    path: "/sites/tools/search-and-replace",
+    input: {
+      environment_id: envId,
+      search: text("Text to search for."),
+      replace: text("Replacement text."),
+      perform_replacement: z
+        .boolean()
+        .default(false)
+        .describe("true changes the database; false is a dry run."),
+      is_clear_cache: z
+        .boolean()
+        .default(false)
+        .describe("Also clear the cache."),
     },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/tools/denied-ips",
-        method: "GET",
-        params: { environment_id: args.environment_id },
-      });
-
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_tools_denied-ips_update",
-    {
-      title: "Update Denied IPs",
-      description:
-        "Update the list of denied (blocked) IP addresses for an environment.",
-      inputSchema: z.object({
-        environment_id: z.string().describe("The environment ID"),
-        ip_list: z.array(z.string()).describe("List of IP addresses to block"),
-      }),
-      annotations: { openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/tools/denied-ips",
-        method: "PUT",
-        body: {
-          environment_id: args.environment_id,
-          ip_list: args.ip_list,
-        },
-      });
-
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_tools_force-https_get",
-    {
-      title: "Get Force HTTPS Status",
-      description: "Get the Force HTTPS status for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
-    },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/force-https-status`,
-        method: "GET",
-      });
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_tools_force-https_set",
-    {
-      title: "Set Force HTTPS Status",
-      description: "Set the Force HTTPS status for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        type: z.enum([
-          "ENABLED_FOR_ALL",
-          "ENABLED_REDIRECT_TO_PRIMARY",
-          "DISABLED",
-        ]),
-      }),
-      annotations: { openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/force-https-status`,
-        method: "POST",
-        body: { type: args.type },
-      });
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_tools_search-and-replace",
-    {
-      title: "Search and Replace",
-      description:
-        "Preview or perform a database search and replace. perform_replacement defaults to false for a safe preview.",
-      inputSchema: z.object({
-        environment_id: z.string().describe("The environment ID"),
-        search: z.string(),
-        replace: z.string(),
-        perform_replacement: z.boolean().default(false),
-        is_clear_cache: z.boolean().default(false),
-      }),
-      annotations: { destructiveHint: true, openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/tools/search-and-replace",
-        method: "POST",
-        body: {
-          environment_id: args.environment_id,
-          search: args.search,
-          replace: args.replace,
-          perform_replacement: args.perform_replacement,
-          is_clear_cache: args.is_clear_cache,
-        },
-      });
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-}
+    output: accepted,
+  },
+];

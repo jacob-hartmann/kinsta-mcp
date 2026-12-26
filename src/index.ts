@@ -2,60 +2,20 @@
 /**
  * Kinsta MCP Server
  *
- * A Model Context Protocol (MCP) server for Kinsta WordPress hosting.
- *
- * This server provides tools, resources, and prompts for interacting
- * with the Kinsta API via MCP-compatible clients.
- *
- * Transport: stdio (JSON-RPC over stdin/stdout)
- *
+ * Model Context Protocol server for Kinsta WordPress hosting, over stdio.
  * All logging goes to stderr to avoid corrupting JSON-RPC over stdout.
  *
  * @see https://modelcontextprotocol.io/
  * @see https://kinsta.com/docs/kinsta-api/
  */
 
-import { createRequire } from "node:module";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { McpServer } from "@modelcontextprotocol/server";
-import { registerTools } from "./tools/index.js";
-import { registerResources } from "./resources/index.js";
-import { registerPrompts } from "./prompts/index.js";
+import { createServer, SERVER_NAME, SERVER_VERSION } from "./server.js";
+import { selectTools } from "./tools/toolsets.js";
 
-const SERVER_NAME = "kinsta-mcp";
-
-// Read version from package.json to keep it in sync
-const require = createRequire(import.meta.url);
-const packageJson = require("../package.json") as { version: string };
-const SERVER_VERSION = packageJson.version;
-
-/**
- * Create an MCP server with all handlers registered
- */
-function createServer(): McpServer {
-  const server = new McpServer(
-    { name: SERVER_NAME, version: SERVER_VERSION },
-    {
-      instructions:
-        "Kinsta MCP server for managing WordPress sites on Kinsta hosting. " +
-        "Start with kinsta_ping to verify connectivity. Use kinsta_sites_list to discover sites, " +
-        "then kinsta_environments_list to find environments. Most mutating operations return an " +
-        "operation_id — poll kinsta_operations_status to track progress. " +
-        "Environment IDs (env_id) are required for most tools.",
-    }
-  );
-
-  registerTools(server);
-  registerResources(server);
-  registerPrompts(server);
-
-  return server;
-}
-
-/**
- * Main entry point
- */
 function main(): void {
+  // Fail at startup, not on the first request, if KINSTA_TOOLSETS is wrong.
+  selectTools();
   console.error(
     `[${SERVER_NAME}] Starting server v${SERVER_VERSION} (stdio transport)...`
   );
@@ -71,7 +31,6 @@ function main(): void {
   console.error(`[${SERVER_NAME}] Server running on stdio transport`);
 }
 
-// Run the server
 try {
   main();
 } catch (error: unknown) {

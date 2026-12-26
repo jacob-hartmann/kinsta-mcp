@@ -1,58 +1,34 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getKinstaClient } from "../kinsta/client-factory.js";
-import {
-  formatAuthError,
-  formatError,
-  formatSuccess,
-  formatValidationError,
-  buildParams,
-  validateId,
-} from "./utils.js";
+import type { ToolDef } from "./define.js";
+import { envId, obj, str, text } from "./schemas.js";
 
-export function registerLogTools(server: McpServer): void {
-  server.registerTool(
-    "kinsta_logs_get",
-    {
-      title: "Get Logs",
-      description:
-        "Get error, access, or Kinsta cache performance logs for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        file_name: z
-          .enum(["error", "access", "kinsta-cache-perf"])
-          .default("error"),
-        lines: z.number().int().min(1).max(20000).default(1000),
-        from: z.string().optional().describe("Start timestamp/date filter"),
-        to: z.string().optional().describe("End timestamp/date filter"),
-        search: z.string().optional().describe("Text to search for"),
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+export const logTools: ToolDef[] = [
+  {
+    name: "kinsta_logs_get",
+    title: "Get Logs",
+    description:
+      "Get the latest lines of an environment's error, access or cache performance log. Filters apply only to the lines read.",
+    effect: "read",
+    path: "/sites/environments/{env_id}/logs",
+    input: {
+      env_id: envId,
+      file_name: z
+        .enum(["error", "access", "kinsta-cache-perf"])
+        .default("error")
+        .describe("Log file."),
+      lines: z
+        .number()
+        .int()
+        .min(1)
+        .max(20000)
+        .default(1000)
+        .describe("Number of most recent lines to read."),
+      from: text("Only entries at or after this ISO 8601 time.").optional(),
+      to: text("Only entries at or before this ISO 8601 time.").optional(),
+      search: text("Only entries containing this text.").optional(),
     },
-    async (args, ctx) => {
-      const idError = validateId(args.env_id, "env_id");
-      if (idError) return formatValidationError(idError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/logs`,
-        method: "GET",
-        params: buildParams({
-          file_name: (args.file_name as string | undefined) ?? "error",
-          lines: ((args.lines as number | undefined) ?? 1000).toString(),
-          from: args.from,
-          to: args.to,
-          search: args.search,
-        }),
-      });
-
-      if (!result.success) return formatError(result.error, "log");
-      return formatSuccess(result.data);
-    }
-  );
-}
+    output: obj({
+      environment: obj({ container_info: obj({ logs: str }) }),
+    }),
+  },
+];
