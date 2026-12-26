@@ -80,6 +80,8 @@ pnpm format
   - **`prompts/`**: MCP prompts (templates for LLMs)
 - **`dist/`**: Compiled output
 
+Each tool is one entry in a file under `src/tools/`. A new API operation also needs a row in `src/api-coverage.ts` and a sample response in `src/__fixtures__/responses.json`, taken from Kinsta's OpenAPI document.
+
 ## Coding Standards
 
 1. **TypeScript**: We use strict TypeScript. No `any` types unless absolutely necessary.

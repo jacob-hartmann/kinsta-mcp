@@ -1,308 +1,163 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { startFakeKinsta, type FakeKinsta } from "../__fixtures__/harness.js";
+import { loadKinstaConfig } from "./auth.js";
 import { KinstaClient } from "./client.js";
-import type { KinstaConfig } from "./types.js";
 
-describe("KinstaClient", () => {
-  const mockConfig: KinstaConfig = {
-    apiKey: "test-api-key",
-    companyId: "company-123",
-    baseUrl: "https://api.kinsta.com/v2",
-  };
+let fake: FakeKinsta;
+let waits: number[];
+let client: KinstaClient;
 
-  let client: KinstaClient;
+beforeAll(async () => {
+  fake = await startFakeKinsta();
+});
+afterAll(() => fake.close());
+beforeEach(() => {
+  fake.requests.length = 0;
+  waits = [];
+  client = new KinstaClient(loadKinstaConfig(), (ms) => {
+    waits.push(ms);
+    return Promise.resolve();
+  });
+});
 
-  beforeEach(() => {
-    client = new KinstaClient(mockConfig);
-    vi.clearAllMocks();
+/** Replies in order; the last one repeats. */
+function replies(...list: ReturnType<FakeKinsta["reply"]>[]): void {
+  fake.reply = () => list[fake.requests.length - 1] ?? list.at(-1) ?? {};
+}
+
+describe("retries", () => {
+  it("waits for Retry-After on 429, also for a POST", async () => {
+    replies(
+      { status: 429, headers: { "retry-after": "2" } },
+      { body: { ok: true } }
+    );
+    await expect(
+      client.request({ path: "/x", method: "POST", body: { a: 1 } })
+    ).resolves.toEqual({ ok: true });
+    expect(waits).toEqual([2000]);
+    expect(fake.requests).toHaveLength(2);
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
+  it("accepts an HTTP date in Retry-After", async () => {
+    replies(
+      { status: 503, headers: { "retry-after": new Date(0).toUTCString() } },
+      {}
+    );
+    await client.request({ path: "/x" });
+    expect(waits).toEqual([0]);
   });
 
-  describe("constructor", () => {
-    it("should strip trailing slashes from base URL", () => {
-      const c = new KinstaClient({
-        ...mockConfig,
-        baseUrl: "https://api.kinsta.com/v2///",
-      });
-      expect(c.getCompanyId()).toBe("company-123");
+  it("returns a long Retry-After to the caller", async () => {
+    replies({ status: 429, headers: { "retry-after": "600" } });
+    await expect(client.request({ path: "/x" })).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+      message: expect.stringContaining("Retry-After: 600") as unknown,
     });
+    expect(waits).toEqual([]);
+  });
 
-    it("should expose the company ID", () => {
-      expect(client.getCompanyId()).toBe("company-123");
+  it("backs off on gateway errors and gives up", async () => {
+    replies({ status: 502 });
+    await expect(client.request({ path: "/x" })).rejects.toMatchObject({
+      code: "SERVER_ERROR",
+      statusCode: 502,
+    });
+    expect(waits).toEqual([1000, 2000]);
+  });
+
+  it("does not repeat a non-idempotent POST", async () => {
+    replies({ status: 503 });
+    await expect(
+      client.request({ path: "/x", method: "POST" })
+    ).rejects.toMatchObject({ code: "SERVER_ERROR" });
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it("retries network errors only when idempotent", async () => {
+    const offline = new KinstaClient(
+      { ...loadKinstaConfig(), baseUrl: "http://127.0.0.1:1" },
+      (ms) => {
+        waits.push(ms);
+        return Promise.resolve();
+      }
+    );
+    await expect(offline.request({ path: "/x" })).rejects.toMatchObject({
+      code: "NETWORK_ERROR",
+    });
+    expect(waits).toHaveLength(2);
+    await expect(
+      offline.request({ path: "/x", method: "DELETE" })
+    ).rejects.toMatchObject({ code: "NETWORK_ERROR" });
+    expect(waits).toHaveLength(2);
+  });
+});
+
+describe("responses", () => {
+  it.each([
+    ["204", { status: 204, raw: "" }],
+    ["empty 200", { raw: "" }],
+  ])("treats %s as success", async (_label, reply) => {
+    replies(reply);
+    await expect(client.request({ path: "/x" })).resolves.toEqual({});
+  });
+
+  it.each([
+    [400, "VALIDATION_ERROR"],
+    [401, "UNAUTHORIZED"],
+    [403, "FORBIDDEN"],
+    [404, "NOT_FOUND"],
+    [500, "SERVER_ERROR"],
+  ])("maps %i to %s with the vendor message", async (status, code) => {
+    replies({ status, body: { message: "vendor says no" } });
+    await expect(client.request({ path: "/x" })).rejects.toMatchObject({
+      code,
+      message: "vendor says no",
     });
   });
 
-  describe("request", () => {
-    it("should handle successful GET requests", async () => {
-      const mockData = { company: { id: "company-123", name: "Test" } };
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response(JSON.stringify(mockData), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        })
+  it("reads the error field and falls back to the status", async () => {
+    replies({ status: 400, body: { error: "bad" } });
+    await expect(client.request({ path: "/x" })).rejects.toThrow("bad");
+    replies({ status: 418, raw: "<html>" });
+    await expect(client.request({ path: "/x" })).rejects.toThrow("HTTP 418");
+  });
+
+  it("rejects a non-JSON success", async () => {
+    replies({ raw: "<html>" });
+    await expect(client.request({ path: "/x" })).rejects.toThrow("non-JSON");
+  });
+
+  it.each(["GET", "POST"] as const)(
+    "does not follow a redirect (%s)",
+    async (method) => {
+      replies({ status: 302, headers: { location: `${fake.url}/elsewhere` } });
+      await expect(client.request({ path: "/x", method })).rejects.toThrow(
+        "redirect"
       );
+      expect(fake.requests).toHaveLength(1);
+    }
+  );
 
-      const result = await client.request({ path: "/sites" });
+  it("does not follow a redirect of a GET with a body", async () => {
+    replies({ status: 302, headers: { location: `${fake.url}/elsewhere` } });
+    await expect(
+      client.request({ path: "/x", body: { a: 1 } })
+    ).rejects.toThrow("redirect");
+    expect(fake.requests).toHaveLength(1);
+  });
 
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data).toEqual(mockData);
-      }
+  it("reports cancellation", async () => {
+    await expect(
+      client.request({ path: "/x", signal: AbortSignal.abort() })
+    ).rejects.toMatchObject({ code: "CANCELLED" });
+  });
+});
 
-      expect(fetch).toHaveBeenCalledWith(
-        "https://api.kinsta.com/v2/sites",
-        expect.objectContaining({
-          method: "GET",
-          headers: expect.objectContaining({
-            Authorization: "Bearer test-api-key",
-          }),
-        })
-      );
-    });
-
-    it("should handle 401 Unauthorized", async () => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response("Unauthorized", { status: 401 })
-      );
-
-      const result = await client.request({ path: "/sites" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("UNAUTHORIZED");
-        expect(result.error.statusCode).toBe(401);
-        expect(result.error.retryable).toBe(false);
-      }
-    });
-
-    it("should handle 403 Forbidden", async () => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response("Forbidden", { status: 403 })
-      );
-
-      const result = await client.request({ path: "/sites" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("FORBIDDEN");
-        expect(result.error.retryable).toBe(false);
-      }
-    });
-
-    it("should handle 404 Not Found", async () => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response("Not Found", { status: 404 })
-      );
-
-      const result = await client.request({ path: "/sites/unknown" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("NOT_FOUND");
-      }
-    });
-
-    it("should handle 429 Rate Limited", async () => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response("Too Many Requests", { status: 429 })
-      );
-
-      const result = await client.request({ path: "/sites" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("RATE_LIMITED");
-        expect(result.error.retryable).toBe(true);
-      }
-    });
-
-    it("should handle 500 Server Error", async () => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response("Internal Server Error", { status: 500 })
-      );
-
-      const result = await client.request({ path: "/sites" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("SERVER_ERROR");
-        expect(result.error.retryable).toBe(true);
-      }
-    });
-
-    it("should handle network errors", async () => {
-      vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(
-        new Error("DNS resolution failed")
-      );
-
-      const result = await client.request({ path: "/sites" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("NETWORK_ERROR");
-        expect(result.error.message).toContain("DNS resolution failed");
-      }
-    });
-
-    it("should include query parameters", async () => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response(JSON.stringify({}), { status: 200 })
-      );
-
-      await client.request({
-        path: "/sites",
-        params: { company: "company-123" },
-      });
-
-      expect(fetch).toHaveBeenCalledWith(
-        "https://api.kinsta.com/v2/sites?company=company-123",
-        expect.any(Object)
-      );
-    });
-
-    it("should send JSON body for POST requests", async () => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response(JSON.stringify({ id: "new-site" }), { status: 200 })
-      );
-
-      await client.request({
-        path: "/sites",
-        method: "POST",
-        body: { display_name: "My Site" },
-      });
-
-      expect(fetch).toHaveBeenCalledWith(
-        "https://api.kinsta.com/v2/sites",
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({ display_name: "My Site" }),
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-          }),
-        })
-      );
-    });
-
-    it("should handle non-JSON response body on success", async () => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response("not json", {
-          status: 200,
-          headers: { "Content-Type": "text/plain" },
-        })
-      );
-
-      const result = await client.request({ path: "/sites" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("UNKNOWN");
-        expect(result.error.message).toContain("non-JSON");
-      }
-    });
-
-    it("should extract apiMessage from error JSON body", async () => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response(JSON.stringify({ message: "Site not found" }), {
-          status: 404,
-          headers: { "Content-Type": "application/json" },
-        })
-      );
-
-      const result = await client.request({ path: "/sites/unknown" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("NOT_FOUND");
-        expect(result.error.apiMessage).toBe("Site not found");
-        expect(result.error.message).toContain("Site not found");
-      }
-    });
-
-    it("should extract apiMessage from 'error' key when 'message' is absent", async () => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response(JSON.stringify({ error: "Something went wrong" }), {
-          status: 500,
-          headers: { "Content-Type": "application/json" },
-        })
-      );
-
-      const result = await client.request({ path: "/sites" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("SERVER_ERROR");
-        expect(result.error.apiMessage).toBe("Something went wrong");
-        expect(result.error.message).toContain("Something went wrong");
-      }
-    });
-
-    it("should handle 4xx as VALIDATION_ERROR", async () => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response("Unprocessable", { status: 422 })
-      );
-
-      const result = await client.request({ path: "/sites" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("VALIDATION_ERROR");
-        expect(result.error.statusCode).toBe(422);
-        expect(result.error.retryable).toBe(false);
-      }
-    });
-
-    it("should handle AbortError as TIMEOUT", async () => {
-      const abortError = new Error("The operation was aborted");
-      abortError.name = "AbortError";
-      vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(abortError);
-
-      const result = await client.request({ path: "/sites" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("TIMEOUT");
-        expect(result.error.retryable).toBe(true);
-      }
-    });
-
-    it("should abort fetch when timeout fires", async () => {
-      vi.useFakeTimers();
-      // Mock fetch to hang until abort signal fires
-      vi.spyOn(globalThis, "fetch").mockImplementationOnce(
-        (_url, init) =>
-          new Promise((_resolve, reject) => {
-            (init as RequestInit).signal?.addEventListener("abort", () => {
-              const err = new Error("The operation was aborted");
-              err.name = "AbortError";
-              reject(err);
-            });
-          })
-      );
-
-      const resultPromise = client.request({ path: "/sites" });
-      // Advance past the 30s timeout
-      await vi.advanceTimersByTimeAsync(30_001);
-      const result = await resultPromise;
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("TIMEOUT");
-      }
-      vi.useRealTimers();
-    });
-
-    it("should handle non-Error throw", async () => {
-      vi.spyOn(globalThis, "fetch").mockRejectedValueOnce("string error");
-
-      const result = await client.request({ path: "/sites" });
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.code).toBe("UNKNOWN");
-        expect(result.error.message).toBe("Unknown error occurred");
-      }
-    });
+describe("configuration", () => {
+  it.each(["KINSTA_API_KEY", "KINSTA_COMPANY_ID"])("requires %s", (name) => {
+    const saved = process.env[name];
+    Reflect.deleteProperty(process.env, name);
+    expect(() => loadKinstaConfig()).toThrow(name);
+    process.env[name] = saved;
   });
 });

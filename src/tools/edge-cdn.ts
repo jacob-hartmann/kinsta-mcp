@@ -1,143 +1,66 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getKinstaClient } from "../kinsta/client-factory.js";
-import {
-  formatAuthError,
-  formatError,
-  formatSuccess,
-  formatValidationError,
-  validateId,
-} from "./utils.js";
+import type { ToolDef } from "./define.js";
+import { accepted, ASYNC, envId, flag, id, text } from "./schemas.js";
 
-export function registerEdgeCdnTools(server: McpServer): void {
-  server.registerTool(
-    "kinsta_edge-cache_clear",
-    {
-      title: "Clear Edge Cache",
-      description:
-        "Clear the edge cache for an environment. Returns an operation_id.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        clear_subdirectories: z.boolean().optional(),
-        url: z.string().optional(),
-      }),
-      annotations: { openWorldHint: true },
+export const edgeCdnTools: ToolDef[] = [
+  {
+    name: "kinsta_edge-cache_clear",
+    title: "Clear Edge Cache",
+    description: `Clear the edge cache of an environment, or of one URL. The live site is slower until it refills. ${ASYNC}`,
+    effect: "destructive",
+    idempotent: true,
+    method: "POST",
+    path: "/sites/edge-caching/clear",
+    input: {
+      environment_id: envId,
+      url: text(
+        "Only clear this URL on a domain of the environment."
+      ).optional(),
+      clear_subdirectories: flag(
+        "With url, also clear the paths below it."
+      ).optional(),
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/edge-caching/clear",
-        method: "POST",
-        body: {
-          environment_id: args.env_id,
-          ...(args.clear_subdirectories !== undefined && {
-            clear_subdirectories: args.clear_subdirectories,
-          }),
-          ...(args.url !== undefined && { url: args.url }),
-        },
-      });
-
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_edge-cache_toggle",
-    {
-      title: "Toggle Edge Cache",
-      description: "Enable or disable edge caching for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        enabled: z
-          .boolean()
-          .describe("Whether to enable (true) or disable (false) edge caching"),
-      }),
-      annotations: { openWorldHint: true },
+    output: accepted,
+  },
+  {
+    name: "kinsta_edge-cache_toggle",
+    title: "Turn Edge Caching On or Off",
+    description: `Enable or disable edge caching, which affects live site speed and load. ${ASYNC}`,
+    effect: "write",
+    idempotent: true,
+    method: "PUT",
+    path: "/sites/edge-caching/status",
+    input: { environment_id: envId, enabled: flag("Whether it is on.") },
+    output: accepted,
+  },
+  {
+    name: "kinsta_cdn_clear-cache",
+    title: "Clear CDN Cache",
+    description: `Clear the CDN cache so files are fetched from the site again. ${ASYNC}`,
+    effect: "destructive",
+    idempotent: true,
+    method: "POST",
+    path: "/sites/cdn/clear-cache",
+    input: {
+      environment_id: envId,
+      cdn_cache_id: id("cdn_cache_id from kinsta_environments_list."),
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/edge-caching/status",
-        method: "PUT",
-        body: { environment_id: args.env_id, enabled: args.enabled },
-      });
-
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_cdn_clear-cache",
-    {
-      title: "Clear CDN Cache",
-      description:
-        "Clear the CDN cache for an environment. Returns an operation_id.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        cdn_cache_id: z.string().describe("The CDN cache ID"),
-      }),
-      annotations: { openWorldHint: true },
+    output: accepted,
+  },
+  {
+    name: "kinsta_cdn_image-optimization",
+    title: "Set CDN Image Optimization",
+    description: `Set the CDN image optimization mode of an environment. ${ASYNC}`,
+    effect: "write",
+    idempotent: true,
+    method: "PUT",
+    path: "/sites/cdn/image-optimization",
+    input: {
+      environment_id: envId,
+      image_optimization_type: z
+        .enum(["off", "lossy", "lossless"])
+        .describe("Optimization mode."),
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/cdn/clear-cache",
-        method: "POST",
-        body: {
-          environment_id: args.env_id,
-          cdn_cache_id: args.cdn_cache_id,
-        },
-      });
-
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_cdn_image-optimization",
-    {
-      title: "Configure Image Optimization",
-      description:
-        "Configure CDN image optimization settings for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        image_optimization_type: z
-          .union([z.literal(false), z.literal("lossy"), z.literal("lossless")])
-          .describe(
-            "Disable optimization or select lossy/lossless compression"
-          ),
-      }),
-      annotations: { openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: "/sites/cdn/image-optimization",
-        method: "PUT",
-        body: {
-          environment_id: args.env_id,
-          image_optimization_type: args.image_optimization_type,
-        },
-      });
-
-      if (!result.success) return formatError(result.error, "environment");
-      return formatSuccess(result.data);
-    }
-  );
-}
+    output: accepted,
+  },
+];

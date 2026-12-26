@@ -1,186 +1,112 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getKinstaClient } from "../kinsta/client-factory.js";
+import type { ToolDef } from "./define.js";
 import {
-  formatAuthError,
-  formatError,
-  formatSuccess,
-  formatValidationError,
-  validateId,
-} from "./utils.js";
+  accepted,
+  ASYNC,
+  bool,
+  envId,
+  flag,
+  id,
+  list,
+  obj,
+  str,
+  text,
+} from "./schemas.js";
 
-export function registerDomainTools(server: McpServer): void {
-  server.registerTool(
-    "kinsta_domains_list",
-    {
-      title: "List Domains",
-      description: "List all custom domains for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
+const siteDomainId = id("Site domain ID, the id from kinsta_domains_list.");
+const record = obj({ name: str, value: str, type: str });
+
+export const domainTools: ToolDef[] = [
+  {
+    name: "kinsta_domains_list",
+    title: "List Site Domains",
+    description: "List the domains attached to an environment.",
+    effect: "read",
+    path: "/sites/environments/{env_id}/domains",
+    input: { env_id: envId },
+    output: obj({
+      environment: obj({
+        site_domains: list(
+          obj({ id: str, name: str, uses_cloudflare_dns: bool })
+        ),
       }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+    }),
+  },
+  {
+    name: "kinsta_domains_add",
+    title: "Add Domain",
+    description: `Add a domain to an environment, optionally with a custom SSL certificate and key (sent to Kinsta, never logged). Then get DNS records with kinsta_domains_verification. ${ASYNC}`,
+    effect: "write",
+    method: "POST",
+    path: "/sites/environments/{env_id}/domains",
+    input: {
+      env_id: envId,
+      domain_name: text("Domain without protocol, for example example.com."),
+      is_wildcardless: flag(
+        "Add without a wildcard subdomain (default true)."
+      ).optional(),
+      add_with_www_subdomain: flag(
+        "Also add www. Only with is_wildcardless false."
+      ).optional(),
+      setup_type: z
+        .enum(["quick", "avoid_downtime"])
+        .optional()
+        .describe(
+          "quick adds it now (default); avoid_downtime verifies before DNS moves."
+        ),
+      custom_ssl_key: text("Private key of a custom certificate.").optional(),
+      custom_ssl_cert: text("Custom SSL certificate.").optional(),
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/domains`,
-        method: "GET",
-      });
-
-      if (!result.success) return formatError(result.error, "domain");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_domains_add",
-    {
-      title: "Add Domain",
-      description: "Add a custom domain to an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        domain_name: z
-          .string()
-          .describe("The domain name to add (e.g. example.com)"),
-        is_wildcardless: z.boolean().optional(),
-        add_with_www_subdomain: z.boolean().optional(),
-        setup_type: z.enum(["quick", "avoid_downtime"]).optional(),
-        custom_ssl_key: z.string().optional(),
-        custom_ssl_cert: z.string().optional(),
+    output: accepted,
+  },
+  {
+    name: "kinsta_domains_delete",
+    title: "Delete Domains",
+    description: `Remove domains from an environment; the site stops answering on them. ${ASYNC}`,
+    effect: "destructive",
+    idempotent: true,
+    method: "DELETE",
+    path: "/sites/environments/{env_id}/domains",
+    input: {
+      env_id: envId,
+      domain_ids: z
+        .array(siteDomainId)
+        .min(1)
+        .describe("Site domain IDs to remove."),
+    },
+    output: accepted,
+  },
+  {
+    name: "kinsta_domains_verification",
+    title: "Get Verification Records",
+    description:
+      "Get the DNS records that verify a domain and point it to Kinsta.",
+    effect: "read",
+    path: "/sites/environments/domains/{site_domain_id}/verification-records",
+    input: { site_domain_id: siteDomainId },
+    output: obj({
+      site_domain: obj({
+        verification_records: list(record),
+        pointing_records: list(record),
       }),
-      annotations: { openWorldHint: true },
+    }),
+  },
+  {
+    name: "kinsta_domains_set-primary",
+    title: "Set Primary Domain",
+    description: `Make a domain the WordPress site URL. With run_search_and_replace the database is rewritten too. ${ASYNC}`,
+    effect: "destructive",
+    idempotent: true,
+    method: "PUT",
+    path: "/sites/environments/{env_id}/change-primary-domain",
+    input: {
+      env_id: envId,
+      domain_id: siteDomainId,
+      run_search_and_replace: z
+        .boolean()
+        .default(false)
+        .describe("Replace the old domain with the new one in the database."),
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/domains`,
-        method: "POST",
-        body: {
-          domain_name: args.domain_name,
-          ...(args.is_wildcardless !== undefined && {
-            is_wildcardless: args.is_wildcardless,
-          }),
-          ...(args.add_with_www_subdomain !== undefined && {
-            add_with_www_subdomain: args.add_with_www_subdomain,
-          }),
-          ...(args.setup_type !== undefined && { setup_type: args.setup_type }),
-          ...(args.custom_ssl_key !== undefined && {
-            custom_ssl_key: args.custom_ssl_key,
-          }),
-          ...(args.custom_ssl_cert !== undefined && {
-            custom_ssl_cert: args.custom_ssl_cert,
-          }),
-        },
-      });
-
-      if (!result.success) return formatError(result.error, "domain");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_domains_delete",
-    {
-      title: "Delete Domains",
-      description: "Remove custom domains from an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        domain_ids: z
-          .array(z.string())
-          .describe("Array of domain IDs to remove"),
-      }),
-      annotations: { destructiveHint: true, openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/domains`,
-        method: "DELETE",
-        body: { domain_ids: args.domain_ids },
-      });
-
-      if (!result.success) return formatError(result.error, "domain");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_domains_verification",
-    {
-      title: "Get Domain Verification",
-      description: "Get DNS verification records for a domain.",
-      inputSchema: z.object({
-        site_domain_id: z
-          .string()
-          .describe("The domain ID to get verification records for"),
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
-    },
-    async (args, ctx) => {
-      const domainIdError = validateId(args.site_domain_id, "site_domain_id");
-      if (domainIdError) return formatValidationError(domainIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/domains/${args.site_domain_id}/verification-records`,
-        method: "GET",
-      });
-
-      if (!result.success) return formatError(result.error, "domain");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_domains_set-primary",
-    {
-      title: "Set Primary Domain",
-      description: "Set the primary domain for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        domain_id: z.string().describe("The domain ID to set as primary"),
-        run_search_and_replace: z
-          .boolean()
-          .default(false)
-          .describe("Update WordPress URLs after changing the primary domain"),
-      }),
-      annotations: { openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/change-primary-domain`,
-        method: "PUT",
-        body: {
-          domain_id: args.domain_id,
-          run_search_and_replace:
-            (args.run_search_and_replace as boolean | undefined) ?? false,
-        },
-      });
-
-      if (!result.success) return formatError(result.error, "domain");
-      return formatSuccess(result.data);
-    }
-  );
-}
+    output: accepted,
+  },
+];

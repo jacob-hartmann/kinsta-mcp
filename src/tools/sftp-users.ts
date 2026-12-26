@@ -1,146 +1,86 @@
-import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getKinstaClient } from "../kinsta/client-factory.js";
+import type { ToolDef } from "./define.js";
 import {
-  formatAuthError,
-  formatError,
-  formatSuccess,
-  formatValidationError,
-  validateId,
-} from "./utils.js";
+  accepted,
+  ASYNC,
+  bool,
+  envId,
+  flag,
+  id,
+  list,
+  obj,
+  str,
+  text,
+} from "./schemas.js";
 
-export function registerSftpUserTools(server: McpServer): void {
-  server.registerTool(
-    "kinsta_sftp-users_list",
-    {
-      title: "List SFTP Users",
-      description: "List additional SFTP/SSH user accounts for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
+export const sftpUserTools: ToolDef[] = [
+  {
+    name: "kinsta_sftp-users_list",
+    title: "List SFTP Users",
+    description:
+      "List an environment's additional SFTP accounts and their port. Passwords are not included.",
+    effect: "read",
+    path: "/sites/environments/{env_id}/additional-sftp-accounts",
+    input: { env_id: envId },
+    output: obj({
+      environment: obj({
+        additional_sftp_accounts: list(
+          obj({
+            id: str,
+            username: str,
+            root_directory: str,
+            is_active: bool,
+            permission: str,
+          })
+        ),
+        container_info: obj({ additional_sftp_accounts_port: str }),
       }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+    }),
+  },
+  {
+    name: "kinsta_sftp-users_toggle",
+    title: "Enable or Disable SFTP Users",
+    description: `Turn additional SFTP accounts on or off; off cuts access for all of them. ${ASYNC}`,
+    effect: "write",
+    idempotent: true,
+    method: "PUT",
+    path: "/sites/environments/{env_id}/additional-sftp-accounts/toggle-status",
+    input: { env_id: envId, enabled: flag("Whether the accounts are on.") },
+    output: accepted,
+  },
+  {
+    name: "kinsta_sftp-users_add",
+    title: "Add SFTP User",
+    description: `Create an additional SFTP account. The password is sent to Kinsta and never logged. ${ASYNC}`,
+    effect: "write",
+    method: "POST",
+    path: "/sites/environments/{env_id}/additional-sftp-accounts",
+    input: {
+      env_id: envId,
+      username: text("Username of the new account."),
+      password: z
+        .string()
+        .min(16)
+        .describe("Password, at least 16 characters. Secret."),
+      root_directory: text("Directory it can access (default /).").optional(),
+      permission: z
+        .enum(["read", "write"])
+        .optional()
+        .describe("Access level (default read)."),
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/additional-sftp-accounts`,
-        method: "GET",
-      });
-
-      if (!result.success) return formatError(result.error, "SFTP account");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_sftp-users_toggle",
-    {
-      title: "Toggle SFTP Users",
-      description:
-        "Enable or disable additional SFTP/SSH accounts for an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        enabled: z
-          .boolean()
-          .describe(
-            "Whether to enable (true) or disable (false) additional accounts"
-          ),
-      }),
-      annotations: { openWorldHint: true },
+    output: accepted,
+  },
+  {
+    name: "kinsta_sftp-users_remove",
+    title: "Remove SFTP User",
+    description: `Delete an additional SFTP account. ${ASYNC}`,
+    effect: "destructive",
+    idempotent: true,
+    method: "DELETE",
+    path: "/sites/environments/additional-sftp-accounts/{sftp_account_id}",
+    input: {
+      sftp_account_id: id("Account id from kinsta_sftp-users_list."),
     },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/additional-sftp-accounts/toggle-status`,
-        method: "PUT",
-        body: { enabled: args.enabled },
-      });
-
-      if (!result.success) return formatError(result.error, "SFTP account");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_sftp-users_add",
-    {
-      title: "Add SFTP User",
-      description:
-        "Add a new additional SFTP/SSH user account to an environment.",
-      inputSchema: z.object({
-        env_id: z.string().describe("The environment ID"),
-        username: z.string().describe("Username for the new SFTP account"),
-        password: z
-          .string()
-          .min(16)
-          .describe(
-            "Password for the new SFTP account (minimum 16 characters)"
-          ),
-        root_directory: z.string().optional(),
-        permission: z.enum(["read", "write"]).optional(),
-      }),
-      annotations: { openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const envIdError = validateId(args.env_id, "env_id");
-      if (envIdError) return formatValidationError(envIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/${args.env_id}/additional-sftp-accounts`,
-        method: "POST",
-        body: {
-          username: args.username,
-          password: args.password,
-          ...(args.root_directory !== undefined && {
-            root_directory: args.root_directory,
-          }),
-          ...(args.permission !== undefined && { permission: args.permission }),
-        },
-      });
-
-      if (!result.success) return formatError(result.error, "SFTP account");
-      return formatSuccess(result.data);
-    }
-  );
-  server.registerTool(
-    "kinsta_sftp-users_remove",
-    {
-      title: "Remove SFTP User",
-      description:
-        "Remove an additional SFTP/SSH user account from an environment.",
-      inputSchema: z.object({
-        sftp_account_id: z.string().describe("The SFTP account ID to remove"),
-      }),
-      annotations: { destructiveHint: true, openWorldHint: true },
-    },
-    async (args, ctx) => {
-      const accountIdError = validateId(
-        args.sftp_account_id,
-        "sftp_account_id"
-      );
-      if (accountIdError) return formatValidationError(accountIdError);
-      const clientResult = getKinstaClient(ctx);
-      if (!clientResult.success) return formatAuthError(clientResult.error);
-
-      const result = await clientResult.client.request<unknown>({
-        path: `/sites/environments/additional-sftp-accounts/${args.sftp_account_id}`,
-        method: "DELETE",
-      });
-
-      if (!result.success) return formatError(result.error, "SFTP account");
-      return formatSuccess(result.data);
-    }
-  );
-}
+    output: accepted,
+  },
+];
